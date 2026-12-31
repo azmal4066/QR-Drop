@@ -52,7 +52,7 @@ def drop_files(kind):
     title, types = TYPES[kind]
     st.subheader(f"1. {title}")
     files = st.file_uploader(title, type=types, accept_multiple_files=True,
-                             key=f"up_{kind}", label_visibility="collapsed")
+                             key=f"up_{kind}", label_visibility="collapsed", max_upload_size=MAX_MB)
     st.subheader("2. Password, time (optional)")
     a, b = st.columns(2)
     password = a.text_input("Password", type="password")
@@ -123,5 +123,3 @@ def send_tab():
             text = "upi://pay?" + urlencode(q, quote_via=quote, safe="@")
     if text:
         show_qr(text, d, kind)
-
-
