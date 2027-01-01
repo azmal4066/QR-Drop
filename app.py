@@ -1,24 +1,14 @@
-from pathlib import Path
 import streamlit as st
 from core.qr import extract_id
-from core.store import cleanup, store
+from core.store import cleanup, secret, store
 from ui.receive import receive, receive_tab
 from ui.send import send_tab
 from ui.theme import apply_theme
+from ui.extras import T, admin, recent
 
 st.set_page_config(page_title="QR Drop", page_icon="🎟️", layout="centered")
 apply_theme()
-
-
-@st.dialog("User manual", width="large")
-def manual():
-    pdf = (Path(__file__).parent / "manual.pdf").read_bytes()
-    st.download_button("⬇ Download PDF", pdf, "QR-Drop-Manual.pdf", "application/pdf", on_click="ignore")
-    st.pdf(pdf, height=500)
-
-
-if st.button("📖 How to use", width="stretch"):
-    manual()
+st.radio("Language", ["English", "தமிழ்"], horizontal=True, key="lang", label_visibility="collapsed")
 
 try:
     cleanup()
@@ -29,6 +19,20 @@ except Exception:
 
 if not store.bucket:
     st.warning("Test mode: Supabase is not set up, so files are lost when the app restarts.")
+
+def signed_in():
+    """Google login for senders. Skipped if [auth] secrets are not set."""
+    if not secret("auth"):
+        st.caption("Google login is not set up.")
+        return True
+    if not st.user.is_logged_in:
+        st.info(T("Sign in to send files.", "கோப்புகளை அனுப்ப உள்நுழையவும்."))
+        st.button("Sign in with Google", on_click=st.login, width="stretch")
+        return False
+    st.caption(f"Signed in as {st.user.get('email', '')}")
+    st.button("Log out", on_click=st.logout)
+    return True
+
 
 linked = st.query_params.get("id")
 if linked:
@@ -46,9 +50,12 @@ else:
 
     mode = st.session_state.get("mode", "send")
     left, right = st.columns(2)
-    left.button("📤 Send", key="go_send", on_click=go, args=("send",), width="stretch")
-    right.button("📥 Receive", key="go_get", on_click=go, args=("get",), width="stretch")
+    left.button(T("📤 Send", "📤 அனுப்பு"), key="go_send", on_click=go, args=("send",), width="stretch")
+    right.button(T("📥 Receive", "📥 பெறு"), key="go_get", on_click=go, args=("get",), width="stretch")
     if mode == "send":
-        send_tab()
+        if signed_in():
+            send_tab()
     else:
         receive_tab()
+    recent()
+    admin()
