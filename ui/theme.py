@@ -66,6 +66,21 @@ CSS = """<style>
 [data-testid="stBaseButton-pillsActive"] p{color:var(--bg);font-weight:800}
 .stApp h3{font-size:1.15rem;border-left:5px solid var(--pink);padding:4px 0 4px 12px;margin-top:14px}
 @keyframes sweep{to{top:81px}}
+.stApp{background-image:radial-gradient(#ffffff1f 1px,transparent 1px),
+ radial-gradient(circle at 10% 10%,color-mix(in srgb,var(--pink) 20%,transparent),transparent 40%),
+ radial-gradient(circle at 90% 30%,color-mix(in srgb,var(--cyan) 18%,transparent),transparent 40%);background-size:26px 26px,100% 100%,100% 100%}
+footer{visibility:hidden}
+[data-testid="stAlertContainer"],[data-testid="stCode"] pre{border-radius:18px;border:1px solid #ffffff26}
+[data-testid="stFileUploaderDropzone"]{padding:34px 18px;transition:.2s}
+[data-testid="stFileUploaderDropzone"]:hover{transform:scale(1.02);border-color:var(--lime)}
+[data-testid="stFileUploaderDropzone"]:before{content:'☁️';font-size:2.6rem;animation:bob 2.5s ease-in-out infinite}
+[data-testid="stImage"] img,.stApp video{border-radius:22px;box-shadow:0 0 30px color-mix(in srgb,var(--cyan) 35%,transparent)}
+.ticket{position:relative;padding-top:44px}
+.ticket:before{content:'✦ QR DROP PASS ✦';position:absolute;top:14px;left:0;right:0;font-weight:800;font-size:.8rem;letter-spacing:.3em}
+.ticket img{border-radius:16px;transition:.25s}
+.ticket img:hover{transform:scale(1.04)}
+::-webkit-scrollbar{width:8px}
+::-webkit-scrollbar-thumb{background:var(--cyan);border-radius:8px}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <div class="hero"><div class="scan"><svg viewBox="0 0 70 70" aria-hidden="true"><path d="M8 8h20v20H8zM42 8h20v20H42zM8 42h20v20H8z" fill="none" stroke="currentColor" stroke-width="6"/><path d="M42 42h8v8h-8zM54 54h8v8h-8zM54 42h8v8h-8zM42 54h8v8h-8z" fill="currentColor"/></svg><i></i></div><h1>QR Drop</h1><p>Drop a file, get a glowing QR, share it with friends.</p><div class="chips"><span>🔒 Password lock</span><span>⏳ Auto expiry</span><span>💥 Self delete</span></div></div>"""
