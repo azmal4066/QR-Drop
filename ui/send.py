@@ -4,6 +4,8 @@ import streamlit as st
 from core.qr import EYES, FILLS, SHAPES, THEMES, make_qr, read_qr
 from core.store import remove_drop, save, secret, store
 
+from ui import extras as x
+
 MAX_MB = 500
 
 
@@ -46,6 +48,8 @@ def show_qr(text, d, caption, revoke=None):
         b.button("🚫 Revoke", on_click=cancel, args=revoke, key=f"del_{revoke[2]}", width="stretch")
     else:
         st.download_button("QR image download", png, "qrdrop.png", "image/png")
+    with st.popover("Poster"):
+        x.poster(png)
     return png
 
 
@@ -119,6 +123,7 @@ def secret_message():
     if st.button("Create secret QR") and text:
         drop_id = save("secret-message.qrs", text.encode(), password, 24)
         st.session_state.msg = (None, drop_id, make_link(drop_id), parts_of(drop_id))
+        x.remember("Secret message", make_link(drop_id))
     if "msg" in st.session_state:
         share("msg", d)
 
@@ -130,8 +135,6 @@ def steps(ph, now):
 
 
 def expiry(h):
-    if h == 0:
-        return "Immediate"
     return "10 min" if h < 1 else f"{h} hr" if h < 24 else f"{h // 24} day"
 
 
@@ -139,56 +142,54 @@ def drop_files(kind):
     title, types = TYPES[kind]
     bar = st.empty()
     steps(bar, 0)
-    st.subheader(f"1. {title}")
+    st.subheader(f"1. {x.T(title, 'கோப்பைத் தேர்ந்தெடுக்கவும்')}")
     files = st.file_uploader(title, type=types, accept_multiple_files=True,
                              key=f"up_{kind}", label_visibility="collapsed", max_upload_size=MAX_MB)
-    st.subheader("2. Password and expiry (optional)")
+    st.subheader(x.T("2. Password and expiry (optional)", "2. கடவுச்சொல், காலாவதி (விருப்பம்)"))
     a, b = st.columns(2)
     password = a.text_input("Password", type="password")
-    hours = b.selectbox("Valid time", [0, 1 / 6, 1, 6, 24, 72, 168], 4,
-                        format_func=expiry)
-    if hours == 0:
-        limit = 1
-        st.caption("Immediate: deleted right after the first download (or after 24 hr if nobody downloads).")
-    else:
-        limit = st.select_slider("How many downloads allowed?", [1, 2, 5, 10, 25, 50], 1)
+    when, until, hours = x.expiry_input(b, expiry)
+    limit = st.select_slider("How many downloads allowed?", [1, 2, 5, 10, 25, 50], 1)
     note = st.text_input("Message to your friend (optional)", max_chars=200)
     zip_name = st.text_input("ZIP name (optional, for several files)", max_chars=40)
+    strip = st.toggle("Remove photo location data (GPS)", True)
+    compress = st.toggle("Compress photos")
     d = design()
-    st.subheader("3. Your QR")
+    st.subheader(x.T("3. Your QR", "3. உங்கள் QR"))
     if not files:
-        st.info("Upload a file, then press Create QR.")
+        st.info("Your QR appears here as soon as you upload.")
         return
     if sum(f.size for f in files) > MAX_MB * 1024 * 1024:
         st.error(f"Total {MAX_MB} MB or less in total.")
         return
-    sig = ([f.file_id for f in files], password, hours, limit, note, zip_name)
+    if hours <= 0:
+        st.error("Pick an expiry time in the future.")
+        return
+    steps(bar, 2)
+    sig = ([f.file_id for f in files], password, when, limit, note, zip_name, strip, compress)
     made = st.session_state.get("made")
-    steps(bar, 2 if made else 1)
-    if st.button("✨ Create QR", key=f"create_{kind}", width="stretch"):
-        alive = made and made[0] == sig and made[1] and f"{made[1]}.json" in store.sizes()
-        if not alive:
-            with st.spinner("Creating your QR..."):
-                if len(files) == 1:
-                    name, data = files[0].name, files[0].getvalue()
-                else:
-                    buf = io.BytesIO()
-                    with zipfile.ZipFile(buf, "w") as z:
-                        for i, f in enumerate(files, 1):
-                            z.writestr(f"{i}_{f.name}", f.getvalue())
-                    clean = "".join(c for c in zip_name if c.isalnum() or c in " -_").strip()
-                    name, data = f"{clean or 'qrdrop-files'}.zip", buf.getvalue()
-                    name = "qrdrop-" + name if clean else name
-                drop_id = save(name, data, password, hours or 24, limit, note)
-                label = files[0].name if len(files) == 1 else f"{len(files)} files"
-                st.session_state.info = (
-                    f"{html.escape(label)}<br>{sum(x.size for x in files) / 1048576:.2f} MB · "
-                    f"{'🔒 locked' if password else '🔓 open'} · {limit} download(s) · {expiry(hours)}")
-                made = st.session_state.made = (sig, drop_id, make_link(drop_id), parts_of(drop_id))
-    if made:
-        if made[0] != sig:
-            st.warning("Details changed. Press Create QR to make a new one. The QR below is the old one.")
-        share("made", d, st.session_state.info)
+    if not made or made[0] != sig:
+        with st.spinner("Creating your QR..."):
+            if len(files) == 1:
+                name, data = files[0].name, x.prepare(files[0].name, files[0].getvalue(), strip, compress)
+            else:
+                buf = io.BytesIO()
+                with zipfile.ZipFile(buf, "w") as z:
+                    for i, f in enumerate(files, 1):
+                        z.writestr(f"{i}_{f.name}", x.prepare(f.name, f.getvalue(), strip, compress))
+                clean = "".join(c for c in zip_name if c.isalnum() or c in " -_").strip()
+                name, data = f"{clean or 'qrdrop-files'}.zip", buf.getvalue()
+                name = "qrdrop-" + name if clean else name
+            drop_id = save(name, data, password, hours, limit, note)
+            if made and made[1]:  # remove the replaced upload
+                old, parts = made[1], made[3]
+                store.delete(*[f"{old}.{i}.bin" for i in range(parts)], f"{old}.json")
+            st.session_state.made = (sig, drop_id, make_link(drop_id), parts_of(drop_id))
+            x.remember(name, make_link(drop_id))
+    name = files[0].name if len(files) == 1 else f"{len(files)} files"
+    info = (f"{html.escape(name)}<br>{sum(x.size for x in files) / 1048576:.2f} MB · "
+            f"{'🔒 locked' if password else '🔓 open'} · {limit} download(s) · valid {until}")
+    share("made", d, info)
 
 
 def esc(v):
@@ -196,7 +197,7 @@ def esc(v):
 
 
 def send_tab():
-    kind = st.pills("What do you want to send?", [*TYPES, "🤫 Secret", "Text / Link", "WiFi", "Contact", "UPI payment"],
+    kind = st.pills("What do you want to send?", [*TYPES, "🤫 Secret", "Text / Link", "WiFi", "Contact", "UPI payment", "Location", "Event", "Link page", "Bulk QR"],
                     default="📷 Photo") or "📷 Photo"
     if kind in TYPES:
         drop_files(kind)
@@ -205,9 +206,19 @@ def send_tab():
         secret_message()
         return
     d = design()
+    if kind == "Link page":
+        x.link_page(d, make_link, show_qr)
+        return
+    if kind == "Bulk QR":
+        x.bulk(d)
+        return
     text = ""
     if kind == "Text / Link":
         text = st.text_area("Text or link", max_chars=800)
+    elif kind == "Location":
+        text = x.location_text()
+    elif kind == "Event":
+        text = x.event_text()
     elif kind == "WiFi":
         name = st.text_input("WiFi name")
         pw = st.text_input("WiFi password", type="password")
