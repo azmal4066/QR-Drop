@@ -81,12 +81,27 @@ footer{visibility:hidden}
 .ticket img:hover{transform:scale(1.04)}
 ::-webkit-scrollbar{width:8px}
 ::-webkit-scrollbar-thumb{background:var(--cyan);border-radius:8px}
+@property --lime{syntax:'<color>';inherits:true;initial-value:#C6FF3D}
+@property --cyan{syntax:'<color>';inherits:true;initial-value:#2EE6FF}
+@property --pink{syntax:'<color>';inherits:true;initial-value:#FF4FD8}
+@property --bg{syntax:'<color>';inherits:true;initial-value:#0A0B24}
+@keyframes auto{
+ 33%{--lime:#FFD166;--cyan:#FF8A5B;--pink:#FF4F81;--bg:#1C0B1E}
+ 66%{--lime:#5CFFB0;--cyan:#6EC8FF;--pink:#A78BFA;--bg:#06141C}}
+.fx{position:fixed;top:105vh;font-size:1.7rem;opacity:.5;pointer-events:none;z-index:1;animation:fly 14s linear infinite}
+@keyframes fly{to{transform:translateY(-125vh) rotate(360deg)}}
+[data-testid="stExpander"],[data-testid="stAlertContainer"],.stApp h3,.steps{animation:rise .6s ease-out}
+.scan{animation:bob 3s ease-in-out infinite}
+.chips span{animation:bob 3s ease-in-out infinite}
+.chips span:nth-child(2){animation-delay:-1s}.chips span:nth-child(3){animation-delay:-2s}
+[data-testid="stBaseButton-pillsActive"]{animation:beat 1.8s ease-in-out infinite}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <div class="hero"><div class="scan"><svg viewBox="0 0 70 70" aria-hidden="true"><path d="M8 8h20v20H8zM42 8h20v20H42zM8 42h20v20H8z" fill="none" stroke="currentColor" stroke-width="6"/><path d="M42 42h8v8h-8zM54 54h8v8h-8zM54 42h8v8h-8zM42 54h8v8h-8z" fill="currentColor"/></svg><i></i></div><h1>QR Drop</h1><p>Drop a file, get a glowing QR, share it with friends.</p><div class="chips"><span>🔒 Password lock</span><span>⏳ Auto expiry</span><span>💥 Self delete</span></div></div>"""
 
 
-LOOKS = {"Neon": ("#C6FF3D", "#2EE6FF", "#FF4FD8", "#0A0B24"),
+LOOKS = {"Auto": ("#C6FF3D", "#2EE6FF", "#FF4FD8", "#0A0B24"),
+         "Neon": ("#C6FF3D", "#2EE6FF", "#FF4FD8", "#0A0B24"),
          "Aurora": ("#5CFFB0", "#6EC8FF", "#A78BFA", "#06141C"),
          "Sunset": ("#FFD166", "#FF8A5B", "#FF4F81", "#1C0B1E"),
          "Mono": ("#FFFFFF", "#C9CCDA", "#8A8FA8", "#0B0B0F")}
@@ -95,10 +110,17 @@ LOOKS = {"Neon": ("#C6FF3D", "#2EE6FF", "#FF4FD8", "#0A0B24"),
 def apply_theme():
     st.markdown(CSS, unsafe_allow_html=True)
     with st.popover("⚙ Settings"):
-        look = st.pills("Theme", list(LOOKS), default="Neon", key="look") or "Neon"
+        look = st.pills("Theme", list(LOOKS), default="Auto", key="look") or "Auto"
         motion = st.toggle("Animations", True, key="motion")
     lime, cyan, pink, bg = LOOKS[look]
     css = f":root{{--lime:{lime};--cyan:{cyan};--pink:{pink};--bg:{bg}}}"
+    if look == "Auto":  # colours drift through three looks by themselves
+        css = ":root{animation:auto 24s linear infinite}"
+    if motion:
+        st.markdown("".join(
+            f'<div class="fx" style="left:{x}%;animation-delay:-{d}s">{icon}</div>'
+            for icon, x, d in (("📸", 4, 1), ("🎵", 18, 8), ("🎬", 33, 4), ("📄", 62, 11), ("✨", 78, 6), ("🚀", 92, 2))),
+            unsafe_allow_html=True)
     if not motion:
         css += "*,*:before,*:after{animation:none!important;transition:none!important}"
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
