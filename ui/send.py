@@ -41,6 +41,7 @@ def show_qr(text, d, caption):
         st.warning("Some scanners may not read this design. Test it on your phone, "
                    "or try the Classic shape with a dark colour.")
     st.download_button("QR image download", png, "qrdrop.png", "image/png")
+    return png
 
 
 TYPES = {"📷 Photo": ("Upload photos", ["png", "jpg", "jpeg", "gif", "webp", "heic"]),
@@ -59,15 +60,47 @@ def cancel(drop_id, parts, key):
     st.session_state[key] = (sig, None, None, 0)
 
 
+def share_row(link, png):
+    st.subheader("Share with")
+    url, msg = quote(link, safe=""), quote(f"Get your file here: {link}", safe="")
+    apps = [("🟢 WhatsApp", f"https://wa.me/?text={msg}"),
+            ("✈️ Telegram", f"https://t.me/share/url?url={url}"),
+            ("📸 Instagram", "https://www.instagram.com/direct/inbox/"),
+            ("✉️ Email", f"mailto:?subject=A%20file%20for%20you&body={msg}"),
+            ("💬 SMS", f"sms:?body={msg}"),
+            ("✖ X", f"https://twitter.com/intent/tweet?text={msg}")]
+    cols = st.columns(3)
+    for i, (label, target) in enumerate(apps):
+        cols[i % 3].link_button(label, target, width="stretch")
+    st.caption("Instagram: copy the link above, then paste it in the chat.")
+    native_share(link, png)
+
+
+def native_share(link, png):
+    """Phone share sheet with the QR image (any installed app)."""
+    st.iframe("""<button id="b" style="width:100%;padding:13px;border:0;border-radius:30px;
+font:800 15px sans-serif;background:#C6FF3D;color:#0A0B24">📲 Share QR image to any app</button>
+<script>
+const b = document.getElementById("b"), link = LINK;
+const raw = Uint8Array.from(atob("PNG"), c => c.charCodeAt(0));
+const file = new File([raw], "qrdrop.png", {type: "image/png"});
+b.onclick = async () => {
+  try { await navigator.share({files: [file], text: link}); }
+  catch (e) { if (e.name !== "AbortError") b.textContent = "Not supported here: use the buttons above"; }
+};
+</script>""".replace("LINK", json.dumps(link)).replace('"PNG"', json.dumps(base64.b64encode(png).decode())),
+              height=60)
+
+
 def share(key, d, caption="Scan to get it"):
     _, drop_id, link, parts = st.session_state[key]
     if not drop_id:
         st.info("QR cancelled. The file has been removed from the server.")
         return
-    show_qr(link, d, caption)
+    png = show_qr(link, d, caption)
     st.code(link, language=None)
     if link.startswith("http"):
-        st.link_button("Share on WhatsApp", f"https://wa.me/?text={quote(link)}", width="stretch")
+        share_row(link, png)
     st.button("QR cancel / delete", on_click=cancel, args=(drop_id, parts, key), key=f"del_{key}")
 
 
