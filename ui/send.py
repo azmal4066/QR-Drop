@@ -32,7 +32,7 @@ def design():
                 border=border, label=label, logo=logo, frame=frame)
 
 
-def show_qr(text, d, caption):
+def show_qr(text, d, caption, revoke=None):
     png = make_qr(text, d)
     b64 = base64.b64encode(png).decode()
     st.markdown(f'<div class="ticket"><img alt="QR" src="data:image/png;base64,{b64}">'
@@ -40,7 +40,12 @@ def show_qr(text, d, caption):
     if read_qr(io.BytesIO(png)) != text:
         st.warning("Some scanners may not read this design. Test it on your phone, "
                    "or try the Classic shape with a dark colour.")
-    st.download_button("QR image download", png, "qrdrop.png", "image/png")
+    if revoke:
+        a, b = st.columns(2)
+        a.download_button("⬇ Download QR", png, "qrdrop.png", "image/png", width="stretch")
+        b.button("🚫 Revoke", on_click=cancel, args=revoke, key=f"del_{revoke[2]}", width="stretch")
+    else:
+        st.download_button("QR image download", png, "qrdrop.png", "image/png")
     return png
 
 
@@ -95,13 +100,12 @@ b.onclick = async () => {
 def share(key, d, caption="Scan to get it"):
     _, drop_id, link, parts = st.session_state[key]
     if not drop_id:
-        st.info("QR cancelled. The file has been removed from the server.")
+        st.info("QR revoked. The file has been deleted from the server.")
         return
-    png = show_qr(link, d, caption)
+    png = show_qr(link, d, caption, (drop_id, parts, key))
     st.code(link, language=None)
     if link.startswith("http"):
         share_row(link, png)
-    st.button("QR cancel / delete", on_click=cancel, args=(drop_id, parts, key), key=f"del_{key}")
 
 
 def parts_of(drop_id):
