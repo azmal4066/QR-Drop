@@ -1,3 +1,4 @@
+from pathlib import Path
 import streamlit as st
 from core.qr import extract_id
 from core.store import cleanup, store
@@ -7,6 +8,17 @@ from ui.theme import apply_theme
 
 st.set_page_config(page_title="QR Drop", page_icon="🎟️", layout="centered")
 apply_theme()
+
+
+@st.dialog("User manual", width="large")
+def manual():
+    pdf = (Path(__file__).parent / "manual.pdf").read_bytes()
+    st.download_button("⬇ Download PDF", pdf, "QR-Drop-Manual.pdf", "application/pdf", on_click="ignore")
+    st.pdf(pdf, height=500)
+
+
+if st.button("📖 How to use", width="stretch"):
+    manual()
 
 try:
     cleanup()
