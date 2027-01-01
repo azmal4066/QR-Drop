@@ -1,0 +1,89 @@
+import streamlit as st
+
+CSS = """<style>
+@import url('https://fonts.googleapis.com/css2?family=Figtree:wght@400;600;800&family=Unbounded:wght@800&display=swap');
+:root{--bg:#0A0B24;--lime:#C6FF3D;--cyan:#2EE6FF;--pink:#FF4FD8;--card:#15173A}
+.stApp{background:radial-gradient(circle at 10% 10%,color-mix(in srgb,var(--pink) 20%,transparent),transparent 40%),
+ radial-gradient(circle at 90% 30%,color-mix(in srgb,var(--cyan) 18%,transparent),transparent 40%),var(--bg)}
+.stApp,button,input,textarea{font-family:'Figtree',sans-serif}
+.block-container{max-width:720px;padding-top:3.5rem}
+.hero{text-align:center;padding:26px 10px;animation:rise .8s ease-out}
+.hero h1{font-family:'Unbounded',sans-serif;font-size:clamp(2.4rem,11vw,4.4rem);margin:0;
+ background:linear-gradient(90deg,var(--cyan),var(--pink),var(--lime),var(--cyan));background-size:300%;
+ -webkit-background-clip:text;background-clip:text;color:transparent;animation:flow 6s linear infinite;
+ filter:drop-shadow(0 0 18px color-mix(in srgb,var(--cyan) 53%,transparent))}
+.hero p{color:#dfe2ff;margin:10px 0 0}
+.stButton button,.stDownloadButton button,.stLinkButton a{width:100%;border:0;border-radius:40px;padding:.75rem;
+ font-weight:800;background:linear-gradient(90deg,var(--lime),var(--cyan));color:var(--bg)!important;
+ box-shadow:0 0 18px color-mix(in srgb,var(--cyan) 40%,transparent);transition:.2s}
+.stButton button:hover,.stDownloadButton button:hover,.stLinkButton a:hover{transform:translateY(-3px);box-shadow:0 0 34px color-mix(in srgb,var(--lime) 66%,transparent)}
+.st-key-go_send button,.st-key-go_get button{min-height:130px;border-radius:26px;background:var(--card);
+ color:#fff!important;border:2px solid var(--cyan);box-shadow:0 0 24px color-mix(in srgb,var(--cyan) 46%,transparent),inset 0 0 24px color-mix(in srgb,var(--cyan) 20%,transparent)}
+.st-key-go_get button{border-color:var(--pink);box-shadow:0 0 24px color-mix(in srgb,var(--pink) 46%,transparent),inset 0 0 24px color-mix(in srgb,var(--pink) 20%,transparent)}
+.st-key-go_send button p,.st-key-go_get button p{font-size:1.4rem;font-weight:800}
+[data-testid="stFileUploaderDropzone"]{background:var(--card);border:2px dashed var(--cyan);border-radius:22px;animation:pulse 2.4s ease-in-out infinite}
+[data-testid="stExpander"]{background:var(--card);border-radius:18px}
+.steps{display:flex;gap:8px;margin:8px 0}
+.steps span{flex:1;text-align:center;padding:8px;border-radius:30px;background:var(--card);color:#9ea3d6;font-weight:600}
+.steps span.on{background:var(--lime);color:var(--bg);box-shadow:0 0 18px color-mix(in srgb,var(--lime) 60%,transparent)}
+.ticket{background:#fff;color:#0A0B24;border-radius:26px;max-width:360px;margin:22px auto;padding:20px;text-align:center;
+ overflow-wrap:anywhere;box-shadow:0 0 0 3px var(--pink),0 0 45px color-mix(in srgb,var(--pink) 60%,transparent);animation:rise .6s ease-out}
+.ticket img{width:100%}
+.ticket .cut{border-top:3px dashed #c8cbe8;margin:12px 0}
+@keyframes flow{to{background-position:300%}}
+@keyframes rise{from{opacity:0;transform:translateY(30px) scale(.96)}}
+@keyframes pulse{50%{box-shadow:0 0 30px color-mix(in srgb,var(--cyan) 60%,transparent)}}
+.stApp:before,.stApp:after{content:'';position:fixed;width:260px;height:260px;border-radius:50%;filter:blur(70px);
+ opacity:.35;pointer-events:none;background:var(--pink);top:12%;left:-80px;animation:drift 11s ease-in-out infinite alternate}
+.stApp:after{background:var(--cyan);top:65%;left:auto;right:-80px;animation-delay:-6s}
+.st-key-go_send,.st-key-go_get{animation:bob 3.5s ease-in-out infinite}
+.st-key-go_get{animation-delay:-1.7s}
+.stDownloadButton button,.stLinkButton a{background-size:200%;background-image:linear-gradient(90deg,var(--lime),var(--cyan),var(--pink),var(--lime));animation:flow 5s linear infinite}
+.steps span.on{animation:beat 1.8s ease-in-out infinite}
+.ticket{animation:pop .7s cubic-bezier(.2,1.6,.4,1),halo 3s ease-in-out .7s infinite}
+@keyframes drift{to{transform:translate(90px,120px) scale(1.4)}}
+@keyframes bob{50%{transform:translateY(-8px)}}
+@keyframes beat{50%{transform:scale(1.06)}}
+@keyframes pop{from{opacity:0;transform:scale(.5) rotate(-6deg)}}
+@keyframes halo{50%{box-shadow:0 0 0 3px var(--cyan),0 0 55px color-mix(in srgb,var(--cyan) 66%,transparent)}}
+.stButton button,.stDownloadButton button,.stLinkButton a{letter-spacing:.02em}
+[data-testid="stExpander"],.steps span,.st-key-go_send button,.st-key-go_get button,[data-testid="stFileUploaderDropzone"]{
+ background:#ffffff0d;backdrop-filter:blur(16px)}
+.steps span.on{background:var(--lime)}
+[data-testid="stExpander"]{border:1px solid #ffffff26}
+.stTextInput [data-baseweb="input"],.stTextArea [data-baseweb="textarea"]{border-radius:16px}
+.scan{position:relative;width:96px;height:96px;margin:0 auto 16px;padding:13px;color:var(--cyan);border-radius:24px;
+ background:#ffffff0d;border:1px solid #ffffff33;box-shadow:0 0 30px color-mix(in srgb,var(--cyan) 45%,transparent)}
+.scan svg{display:block;width:100%;height:100%}
+.scan i{position:absolute;left:8px;right:8px;top:12px;height:3px;border-radius:3px;background:var(--lime);
+ box-shadow:0 0 14px 3px var(--lime);animation:sweep 2.2s ease-in-out infinite alternate}
+.chips{display:flex;flex-wrap:wrap;justify-content:center;gap:8px;margin-top:14px}
+.chips span{padding:6px 14px;border-radius:30px;font-size:.85rem;color:#fff;background:#ffffff12;border:1px solid #ffffff26}
+[data-testid="stBaseButton-pills"],[data-testid="stBaseButton-pillsActive"]{border-radius:30px;padding:8px 16px;transition:.2s}
+[data-testid="stBaseButton-pills"]:hover{transform:translateY(-2px);border-color:var(--cyan)}
+[data-testid="stBaseButton-pillsActive"]{background:var(--lime);border-color:var(--lime);color:var(--bg);
+ box-shadow:0 0 18px color-mix(in srgb,var(--lime) 60%,transparent)}
+[data-testid="stBaseButton-pillsActive"] p{color:var(--bg);font-weight:800}
+.stApp h3{font-size:1.15rem;border-left:5px solid var(--pink);padding:4px 0 4px 12px;margin-top:14px}
+@keyframes sweep{to{top:81px}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<div class="hero"><div class="scan"><svg viewBox="0 0 70 70" aria-hidden="true"><path d="M8 8h20v20H8zM42 8h20v20H42zM8 42h20v20H8z" fill="none" stroke="currentColor" stroke-width="6"/><path d="M42 42h8v8h-8zM54 54h8v8h-8zM54 42h8v8h-8zM42 54h8v8h-8z" fill="currentColor"/></svg><i></i></div><h1>QR Drop</h1><p>Drop a file, get a glowing QR, share it with friends.</p><div class="chips"><span>🔒 Password lock</span><span>⏳ Auto expiry</span><span>💥 Self delete</span></div></div>"""
+
+
+LOOKS = {"Neon": ("#C6FF3D", "#2EE6FF", "#FF4FD8", "#0A0B24"),
+         "Aurora": ("#5CFFB0", "#6EC8FF", "#A78BFA", "#06141C"),
+         "Sunset": ("#FFD166", "#FF8A5B", "#FF4F81", "#1C0B1E"),
+         "Mono": ("#FFFFFF", "#C9CCDA", "#8A8FA8", "#0B0B0F")}
+
+
+def apply_theme():
+    st.markdown(CSS, unsafe_allow_html=True)
+    with st.popover("⚙ Settings"):
+        look = st.pills("Theme", list(LOOKS), default="Neon", key="look") or "Neon"
+        motion = st.toggle("Animations", True, key="motion")
+    lime, cyan, pink, bg = LOOKS[look]
+    css = f":root{{--lime:{lime};--cyan:{cyan};--pink:{pink};--bg:{bg}}}"
+    if not motion:
+        css += "*,*:before,*:after{animation:none!important;transition:none!important}"
+    st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
