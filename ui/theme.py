@@ -33,6 +33,19 @@ CSS = """<style>
 @keyframes flow{to{background-position:300%}}
 @keyframes rise{from{opacity:0;transform:translateY(30px) scale(.96)}}
 @keyframes pulse{50%{box-shadow:0 0 30px #2ee6ff99}}
+.stApp:before,.stApp:after{content:'';position:fixed;width:260px;height:260px;border-radius:50%;filter:blur(70px);
+ opacity:.35;pointer-events:none;background:var(--pink);top:12%;left:-80px;animation:drift 11s ease-in-out infinite alternate}
+.stApp:after{background:var(--cyan);top:65%;left:auto;right:-80px;animation-delay:-6s}
+.st-key-go_send,.st-key-go_get{animation:bob 3.5s ease-in-out infinite}
+.st-key-go_get{animation-delay:-1.7s}
+.stDownloadButton button,.stLinkButton a{background-size:200%;background-image:linear-gradient(90deg,var(--lime),var(--cyan),var(--pink),var(--lime));animation:flow 5s linear infinite}
+.steps span.on{animation:beat 1.8s ease-in-out infinite}
+.ticket{animation:pop .7s cubic-bezier(.2,1.6,.4,1),halo 3s ease-in-out .7s infinite}
+@keyframes drift{to{transform:translate(90px,120px) scale(1.4)}}
+@keyframes bob{50%{transform:translateY(-8px)}}
+@keyframes beat{50%{transform:scale(1.06)}}
+@keyframes pop{from{opacity:0;transform:scale(.5) rotate(-6deg)}}
+@keyframes halo{50%{box-shadow:0 0 0 3px var(--cyan),0 0 55px #2ee6ffaa}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 <div class="hero"><h1>QR Drop</h1><p>Drop a file, get a glowing QR, share it with friends.</p></div>"""
