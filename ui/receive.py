@@ -7,6 +7,8 @@ from core.qr import extract_id, read_qr
 from core.store import open_drop, remove_drop, store, use_once
 
 
+from ui.extras import LINKS
+
 SECRET = "secret-message.qrs"
 
 
@@ -68,7 +70,13 @@ def receive(drop_id):
         if done[1] == SECRET:
             st.code(done[2].decode(), language=None, wrap_lines=True)
         else:
-            downloads(done[1], done[2])
+            name, data = done[1], done[2]
+            ext = Path(name).suffix.lower()
+            photo = ext in (".png", ".jpg", ".jpeg", ".webp") or name.startswith("qrdrop-")
+            if photo and st.toggle("Upscale photos to 4K"):
+                data = photos_to_4k(name, data)
+            preview(name, data)
+            downloads(name, data)
         return
     try:
         meta = json.loads(store.get(f"{drop_id}.json"))
@@ -90,9 +98,6 @@ def receive(drop_id):
         try:
             with st.spinner("Fetching your file..."):
                 cache = ((drop_id, password), open_drop(meta, b"".join(store.get(f"{drop_id}.{i}.bin") for i in range(meta["parts"])), password))
-            got_name, got_data, got_note = cache[1]
-            with st.spinner("Preparing 4K photos..."):
-                cache = (cache[0], (got_name, photos_to_4k(got_name, got_data), got_note))
             st.session_state.got = cache
             st.balloons()
         except InvalidTag:
@@ -102,12 +107,23 @@ def receive(drop_id):
     st.session_state.note = (drop_id, note)
     if note:
         st.info(note)
+    if name == LINKS:
+        page = json.loads(data)
+        st.subheader(page["title"] or "Links")
+        for label, url in page["links"]:
+            st.link_button(label, url, width="stretch")
+        return
     if name == SECRET:
         st.info("This can be read only once.")
         st.button("Show message", on_click=burn, args=(drop_id, name, data))
         return
     st.success("File ready!")
     st.text(f"{name} ({len(data) / 1048576:.2f} MB)")
+    st.caption(f"Downloads left: {meta.get('left', 1)}. Opening uses one.")
+    st.button("Open file", on_click=burn, args=(drop_id, name, data))
+
+
+def preview(name, data):
     ext = Path(name).suffix.lower()
     if ext in (".png", ".jpg", ".jpeg", ".gif", ".webp"):
         st.image(data)
@@ -117,8 +133,8 @@ def receive(drop_id):
         st.audio(data, format={".mp3": "audio/mpeg", ".m4a": "audio/mp4"}.get(ext, f"audio/{ext[1:]}"))
     elif ext == ".pdf":
         st.pdf(data)
-    st.caption(f"Downloads left: {meta.get('left', 1)}")
-    downloads(name, data, burn, (drop_id, name, data))
+    elif ext in (".txt", ".md", ".csv", ".py", ".js", ".java", ".c", ".cpp", ".html", ".css", ".json"):
+        st.code(data[:20000].decode("utf-8", "replace"), language=None)
 
 
 def receive_tab():
