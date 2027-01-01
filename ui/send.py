@@ -130,6 +130,8 @@ def steps(ph, now):
 
 
 def expiry(h):
+    if h == 0:
+        return "Immediate"
     return "10 min" if h < 1 else f"{h} hr" if h < 24 else f"{h // 24} day"
 
 
@@ -143,43 +145,50 @@ def drop_files(kind):
     st.subheader("2. Password and expiry (optional)")
     a, b = st.columns(2)
     password = a.text_input("Password", type="password")
-    hours = b.selectbox("Valid time", [1 / 6, 1, 6, 24, 72, 168], 3,
+    hours = b.selectbox("Valid time", [0, 1 / 6, 1, 6, 24, 72, 168], 4,
                         format_func=expiry)
-    limit = st.select_slider("How many downloads allowed?", [1, 2, 5, 10, 25, 50], 1)
+    if hours == 0:
+        limit = 1
+        st.caption("Immediate: deleted right after the first download (or after 24 hr if nobody downloads).")
+    else:
+        limit = st.select_slider("How many downloads allowed?", [1, 2, 5, 10, 25, 50], 1)
     note = st.text_input("Message to your friend (optional)", max_chars=200)
     zip_name = st.text_input("ZIP name (optional, for several files)", max_chars=40)
     d = design()
     st.subheader("3. Your QR")
     if not files:
-        st.info("Your QR appears here as soon as you upload.")
+        st.info("Upload a file, then press Create QR.")
         return
     if sum(f.size for f in files) > MAX_MB * 1024 * 1024:
         st.error(f"Total {MAX_MB} MB or less in total.")
         return
-    steps(bar, 2)
     sig = ([f.file_id for f in files], password, hours, limit, note, zip_name)
     made = st.session_state.get("made")
-    if not made or made[0] != sig:
-        with st.spinner("Creating your QR..."):
-            if len(files) == 1:
-                name, data = files[0].name, files[0].getvalue()
-            else:
-                buf = io.BytesIO()
-                with zipfile.ZipFile(buf, "w") as z:
-                    for i, f in enumerate(files, 1):
-                        z.writestr(f"{i}_{f.name}", f.getvalue())
-                clean = "".join(c for c in zip_name if c.isalnum() or c in " -_").strip()
-                name, data = f"{clean or 'qrdrop-files'}.zip", buf.getvalue()
-                name = "qrdrop-" + name if clean else name
-            drop_id = save(name, data, password, hours, limit, note)
-            if made and made[1]:  # remove the replaced upload
-                old, parts = made[1], made[3]
-                store.delete(*[f"{old}.{i}.bin" for i in range(parts)], f"{old}.json")
-            st.session_state.made = (sig, drop_id, make_link(drop_id), parts_of(drop_id))
-    name = files[0].name if len(files) == 1 else f"{len(files)} files"
-    info = (f"{html.escape(name)}<br>{sum(x.size for x in files) / 1048576:.2f} MB · "
-            f"{'🔒 locked' if password else '🔓 open'} · {limit} download(s) · valid {expiry(hours)}")
-    share("made", d, info)
+    steps(bar, 2 if made else 1)
+    if st.button("✨ Create QR", key=f"create_{kind}", width="stretch"):
+        alive = made and made[0] == sig and made[1] and f"{made[1]}.json" in store.sizes()
+        if not alive:
+            with st.spinner("Creating your QR..."):
+                if len(files) == 1:
+                    name, data = files[0].name, files[0].getvalue()
+                else:
+                    buf = io.BytesIO()
+                    with zipfile.ZipFile(buf, "w") as z:
+                        for i, f in enumerate(files, 1):
+                            z.writestr(f"{i}_{f.name}", f.getvalue())
+                    clean = "".join(c for c in zip_name if c.isalnum() or c in " -_").strip()
+                    name, data = f"{clean or 'qrdrop-files'}.zip", buf.getvalue()
+                    name = "qrdrop-" + name if clean else name
+                drop_id = save(name, data, password, hours or 24, limit, note)
+                label = files[0].name if len(files) == 1 else f"{len(files)} files"
+                st.session_state.info = (
+                    f"{html.escape(label)}<br>{sum(x.size for x in files) / 1048576:.2f} MB · "
+                    f"{'🔒 locked' if password else '🔓 open'} · {limit} download(s) · {expiry(hours)}")
+                made = st.session_state.made = (sig, drop_id, make_link(drop_id), parts_of(drop_id))
+    if made:
+        if made[0] != sig:
+            st.warning("Details changed. Press Create QR to make a new one. The QR below is the old one.")
+        share("made", d, st.session_state.info)
 
 
 def esc(v):
