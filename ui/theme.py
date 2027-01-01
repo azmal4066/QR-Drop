@@ -1,4 +1,8 @@
+from pathlib import Path
+
 import streamlit as st
+
+FX = Path(__file__).with_name("effects.js").read_text(encoding="utf-8")
 
 CSS = """<style>
 @import url('https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,800&family=Figtree:wght@400;600;800&display=swap');
@@ -48,8 +52,12 @@ button:focus-visible,a:focus-visible{outline:3px solid #fff;outline-offset:2px}
 @keyframes wave{to{transform:translateX(-50%)}}
 .fx{position:fixed;top:105vh;pointer-events:none;z-index:1;opacity:.55;animation:fly linear infinite}
 @keyframes fly{50%{margin-left:35px}to{transform:translateY(-125vh) rotate(360deg)}}
+.scan{position:relative;width:96px;height:96px;margin:0 0 16px;padding:13px;color:var(--accent);border-radius:20px;background:#ffffff0d;border:1px solid #ffffff33}
+.scan svg{display:block;width:100%;height:100%}
+.scan i{position:absolute;left:8px;right:8px;top:12px;height:3px;border-radius:3px;background:var(--accent);box-shadow:0 0 14px 3px var(--accent);animation:sweep 2.2s ease-in-out infinite alternate}
+@keyframes sweep{to{top:81px}}
 </style>
-<div class="hero"><h1>QR Drop</h1><p>Upload a file, hand over a QR. It deletes itself when it's done.</p></div>"""
+<div class="hero"><div class="scan"><svg viewBox="0 0 70 70" aria-hidden="true"><path d="M8 8h20v20H8zM42 8h20v20H42zM8 42h20v20H8z" fill="none" stroke="currentColor" stroke-width="6"/><path d="M42 42h8v8h-8zM54 54h8v8h-8zM54 42h8v8h-8zM42 54h8v8h-8z" fill="currentColor"/></svg><i></i></div><h1>QR Drop</h1><p>Upload a file, hand over a QR. It deletes itself when it's done.</p></div>"""
 
 # name: (accent, background)
 LOOKS = {"Lime": ("#C6FF3D", "#11132E"), "Sky": ("#7CD4FF", "#0B1B2B"),
@@ -75,3 +83,5 @@ def apply_theme():
         for i, e in enumerate(icons))
     waves = '<div class="wave"></div><div class="wave two"></div><div class="wave three"></div>'
     st.markdown(f"<style>{css}</style>{waves}{flying}", unsafe_allow_html=True)
+    off = "false" if motion else "true"
+    st.html(f"<script>window.__qrfxOff={off};{FX}</script>", unsafe_allow_javascript=True)
