@@ -1,0 +1,7 @@
+streamlit[pdf]>=1.69
+qrcode[pil]>=8,<9
+opencv-python-headless>=4.9
+numpy
+pillow>=10.1
+cryptography>=42
+supabase>=2.15
