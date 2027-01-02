@@ -4,10 +4,9 @@ import streamlit as st
 from PIL import Image, ImageFilter, ImageOps
 from cryptography.exceptions import InvalidTag
 from core.qr import extract_id, read_qr
+from core.seal import PREFIX, unseal
 from core.store import open_drop, remove_drop, store, use_once
 
-
-from ui.extras import LINKS
 
 SECRET = "secret-message.qrs"
 
@@ -70,13 +69,7 @@ def receive(drop_id):
         if done[1] == SECRET:
             st.code(done[2].decode(), language=None, wrap_lines=True)
         else:
-            name, data = done[1], done[2]
-            ext = Path(name).suffix.lower()
-            photo = ext in (".png", ".jpg", ".jpeg", ".webp") or name.startswith("qrdrop-")
-            if photo and st.toggle("Upscale photos to 4K"):
-                data = photos_to_4k(name, data)
-            preview(name, data)
-            downloads(name, data)
+            downloads(done[1], done[2])
         return
     try:
         meta = json.loads(store.get(f"{drop_id}.json"))
@@ -98,6 +91,9 @@ def receive(drop_id):
         try:
             with st.spinner("Fetching your file..."):
                 cache = ((drop_id, password), open_drop(meta, b"".join(store.get(f"{drop_id}.{i}.bin") for i in range(meta["parts"])), password))
+            got_name, got_data, got_note = cache[1]
+            with st.spinner("Preparing 4K photos..."):
+                cache = (cache[0], (got_name, photos_to_4k(got_name, got_data), got_note))
             st.session_state.got = cache
             st.balloons()
         except InvalidTag:
@@ -107,23 +103,12 @@ def receive(drop_id):
     st.session_state.note = (drop_id, note)
     if note:
         st.info(note)
-    if name == LINKS:
-        page = json.loads(data)
-        st.subheader(page["title"] or "Links")
-        for label, url in page["links"]:
-            st.link_button(label, url, width="stretch")
-        return
     if name == SECRET:
         st.info("This can be read only once.")
         st.button("Show message", on_click=burn, args=(drop_id, name, data))
         return
     st.success("File ready!")
     st.text(f"{name} ({len(data) / 1048576:.2f} MB)")
-    st.caption(f"Downloads left: {meta.get('left', 1)}. Opening uses one.")
-    st.button("Open file", on_click=burn, args=(drop_id, name, data))
-
-
-def preview(name, data):
     ext = Path(name).suffix.lower()
     if ext in (".png", ".jpg", ".jpeg", ".gif", ".webp"):
         st.image(data)
@@ -133,8 +118,8 @@ def preview(name, data):
         st.audio(data, format={".mp3": "audio/mpeg", ".m4a": "audio/mp4"}.get(ext, f"audio/{ext[1:]}"))
     elif ext == ".pdf":
         st.pdf(data)
-    elif ext in (".txt", ".md", ".csv", ".py", ".js", ".java", ".c", ".cpp", ".html", ".css", ".json"):
-        st.code(data[:20000].decode("utf-8", "replace"), language=None)
+    st.caption(f"Downloads left: {meta.get('left', 1)}")
+    downloads(name, data, burn, (drop_id, name, data))
 
 
 def receive_tab():
@@ -149,9 +134,18 @@ def receive_tab():
             text = read_qr(img)
             if not text:
                 st.warning("Could not read the QR. Hold it closer and keep it clear.")
-    if text:
-        drop_id = extract_id(text)
-        if drop_id:
-            receive(drop_id)
-        else:
-            st.code(text, language=None)
+    if not text:
+        return
+    text = text.strip()
+    opened = unseal(text)
+    if opened is None and (how != "Link / code" or text.startswith(PREFIX)):
+        st.error("This QR was not made by this app.")
+        return
+    text = opened or text
+    drop_id = extract_id(text)
+    if drop_id:
+        receive(drop_id)
+    else:  # WiFi, contact, UPI, text or link
+        st.code(text, language=None, wrap_lines=True)
+        if text.startswith(("http://", "https://", "upi://")):
+            st.link_button("Open", text)
