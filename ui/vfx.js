@@ -1,4 +1,15 @@
 (() => {
+  // copy protection: stays on even when animations are off
+  if (!window.qrlock) {
+    window.qrlock = true;
+    const stop = e => { e.preventDefault(); e.stopPropagation(); };
+    ['copy', 'cut', 'dragstart'].forEach(n => document.addEventListener(n, stop, true));
+    document.addEventListener('contextmenu', stop, true);
+    document.addEventListener('keydown', e => {
+      if ((e.ctrlKey || e.metaKey) && ['c', 'x', 's', 'u', 'p'].includes(e.key.toLowerCase())) stop(e);
+    }, true);
+  }
+
   const ON = __ON__;
   if (!ON || matchMedia('(prefers-reduced-motion: reduce)').matches) { window.qrfx?.stop(); return; }
   if (window.qrfx) return;  // already running: keep it across Streamlit reruns
@@ -97,6 +108,16 @@
       [0, -9, 8, -6, 5, -2, 0].map(v => ({ transform: `translate(${v}px,${-v / 2}px)` })), 420);
   }
 
+  function rain() {  // falling QR bits down both sides
+    const side = Math.max(60, (W - 720) / 2);
+    for (let i = 0; i < 12; i++) {
+      const x = i % 2 ? 10 + (i * 37 % side) : W - 10 - (i * 37 % side);
+      const head = (frame * (3 + i % 4) + i * 173) % (H + 200);
+      ctx.fillStyle = col[i % 3];
+      for (let n = 0; n < 10; n++) { ctx.globalAlpha = .5 - n * .05; ctx.fillRect(x, head - n * 14, 8, 8); }
+    }
+  }
+
   function orbit(el, i) {  // comets circling the logo and the QR ticket
     const b = el.getBoundingClientRect();
     if (b.bottom < 0 || b.top > H) return;
@@ -128,7 +149,7 @@
     const now = performance.now();
     slow = slow * .95 + Math.min(now - (last || now), 100) * .05; last = now;
     const lite = slow > 30;
-    if (!lite) { aurora(); cubes(); }
+    if (!lite) { aurora(); cubes(); rain(); }
     grid();
     const hyper = warp || intro-- > 0;
 
@@ -231,6 +252,7 @@
   const down = e => {
     mouse.x = e.clientX; mouse.y = e.clientY;
     held = performance.now();
+    if (e.target.closest?.('.st-key-go_send, .st-key-go_get')) intro = 45;  // warp jump between Send and Receive
     burst(e.clientX, e.clientY, 34, 6);
     rings.push({ x: e.clientX, y: e.clientY, life: 1, c: pick() });
   };
