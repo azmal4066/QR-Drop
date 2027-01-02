@@ -173,7 +173,9 @@ void main(){
   function size() {
     // up to 4K; lowered automatically when the device cannot keep up
     const best = Math.min(Math.max(devicePixelRatio || 1, 1.5), 3840 / innerWidth);
-    const scale = mode === 1 ? Math.min(best, 1) : best;
+    // cap the pixels drawn per frame: a full 4K shader can stall a laptop GPU
+    const budget = mode === 1 ? 6e5 : explore ? 2e6 : 9e5;
+    const scale = Math.min(best, Math.sqrt(budget / (innerWidth * innerHeight)));
     cv.width = innerWidth * scale; cv.height = innerHeight * scale;
     cv.style.cssText = `position:fixed;inset:0;width:100vw;height:100vh;z-index:${explore ? 1001 : 0};` +
       (explore ? 'touch-action:none;cursor:grab' : 'pointer-events:none');
@@ -228,7 +230,11 @@ void main(){
 
   function draw(now) {
     raf = requestAnimationFrame(draw);
-    slow = slow * .9 + Math.min(now - (prev || now), 300) * .1; prev = now;
+    const gap = now - (prev || now);
+    slow = slow * .9 + Math.min(gap, 300) * .1; prev = now;
+    slowFrames = gap > 200 && !document.hidden ? slowFrames + 1 : 0;
+    if (slowFrames > 20 && !explore) return window.qrverse.stop();  // too slow for this device
+    if (gl.isContextLost()) return window.qrverse.stop();
     if (!explore && now - last < Math.min(120, Math.max(30, slow * 1.5))) return;
     last = now;
     for (const k of ['x', 'y', 'z']) cam[k] += (want[k] - cam[k]) * .06;
@@ -317,6 +323,9 @@ void main(){
     if (G.over) { g2.font = '800 26px sans-serif'; g2.fillText(G.over, W / 2, H / 2); }
   }
 
+  // if the GPU gives up, remove the 3D layer so the app stays readable
+  cv.addEventListener('webglcontextlost', () => window.qrverse?.stop());
+  let slowFrames = 0;
   addEventListener('resize', size); addEventListener('keydown', key);
   window.qrverse = { stop() {
     cancelAnimationFrame(raf); removeEventListener('resize', size); removeEventListener('keydown', key);
