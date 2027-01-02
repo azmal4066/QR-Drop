@@ -96,6 +96,11 @@ footer{visibility:hidden}
 .chips span{animation:bob 3s ease-in-out infinite}
 .chips span:nth-child(2){animation-delay:-1s}.chips span:nth-child(3){animation-delay:-2s}
 [data-testid="stBaseButton-pillsActive"]{animation:beat 1.8s ease-in-out infinite}
+/* no copying */
+body,body *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none}
+body input,body textarea{-webkit-user-select:text!important;user-select:text!important}
+img,video{-webkit-user-drag:none}
+[data-testid="stCodeCopyButton"]{display:none!important}
 /* ultimate VFX */
 .ticket:after{content:'';position:absolute;inset:0;border-radius:inherit;pointer-events:none;mix-blend-mode:multiply;
  background:radial-gradient(circle at var(--mx,50%) var(--my,0%),color-mix(in srgb,var(--cyan) 45%,#fff),color-mix(in srgb,var(--pink) 18%,#fff) 30%,#fff 60%)}
