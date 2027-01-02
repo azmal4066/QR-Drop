@@ -16,8 +16,7 @@
 
   const cv = document.createElement('canvas');
   cv.id = 'qrfx';
-  // "screen" only adds light, so white areas (the QR ticket) stay white
-  cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:999;mix-blend-mode:screen';
+  cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:999';
   document.body.appendChild(cv);
   const ctx = cv.getContext('2d');
   let W, H, raf, frame = 0, warp = 0, intro = 90, flash = 0, drag = 0, trail = [], rockets = [], camX = 0, camY = 0, tilt = null, held = 0, hot = null, last = 0, slow = 16, col = ['#2EE6FF', '#FF4FD8', '#C6FF3D'];
@@ -27,7 +26,7 @@
   const pick = () => col[Math.random() * col.length | 0];
 
   function resize() {
-    const d = Math.min(devicePixelRatio || 1, 1.5);
+    const d = 1;
     W = innerWidth; H = innerHeight;
     cv.width = W * d; cv.height = H * d;
     ctx.setTransform(d, 0, 0, d, 0, 0);
