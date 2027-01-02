@@ -38,7 +38,7 @@
   function burst(x, y, n, power) {
     for (let i = 0; i < n && sparks.length < 600; i++) {
       const a = rnd(0, 6.283), s = rnd(1, power);
-      sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, fade: rnd(.01, .024), c: pick(), sq: i % 3 === 0 });
+      sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, fade: rnd(.01, .024), c: pick(), sq: false });
     }
   }
   const fireworks = () => {
@@ -85,22 +85,6 @@
     for (let i = -10; i <= 10; i++) line(W / 2 - camX * W * .35 + i * W / 40, top, W / 2 + i * W / 7, H, col[0], .14, 1);
   }
 
-  function cubes() {  // wireframe 3D cubes tumbling in the side space
-    [[.07, .3, 26], [.93, .22, 34], [.09, .72, 40], [.91, .68, 24]].forEach(([fx, fy, size], n) => {
-      const a = frame / 70 + n, b = frame / 95 + n * 2;
-      const pts = [...Array(8)].map((_, i) => {
-        const x = i & 1 ? 1 : -1, y = i & 2 ? 1 : -1, z = i & 4 ? 1 : -1;
-        const x1 = x * Math.cos(a) - z * Math.sin(a), z1 = x * Math.sin(a) + z * Math.cos(a);
-        const y1 = y * Math.cos(b) - z1 * Math.sin(b), z2 = y * Math.sin(b) + z1 * Math.cos(b);
-        const k = size * 3.5 / (3.5 + z2);
-        return [W * fx + x1 * k, H * fy + y1 * k + Math.sin(a) * 18];
-      });
-      pts.forEach((q, i) => [1, 2, 4].forEach(bit => {
-        if (!(i & bit)) line(...q, ...pts[i | bit], col[n % 3], .45, 1.5);
-      }));
-    });
-  }
-
   function bolt(x1, y1, x2, y2, c) {
     let x = x1, y = y1;
     for (let i = 1; i <= 9; i++) {
@@ -127,58 +111,6 @@
     flash = .35;
     document.querySelector('.block-container')?.animate(
       [0, -9, 8, -6, 5, -2, 0].map(v => ({ transform: `translate(${v}px,${-v / 2}px)` })), 420);
-  }
-
-  function rain() {  // falling QR bits down both sides
-    const side = Math.max(60, (W - 720) / 2);
-    for (let i = 0; i < 12; i++) {
-      const x = i % 2 ? 10 + (i * 37 % side) : W - 10 - (i * 37 % side);
-      const head = (frame * (3 + i % 4) + i * 173) % (H + 200);
-      ctx.fillStyle = col[i % 3];
-      for (let n = 0; n < 10; n++) { ctx.globalAlpha = .5 - n * .05; ctx.fillRect(x, head - n * 14, 8, 8); }
-    }
-  }
-
-  // original block fighters: frog, toaster robot, mushroom and penguin
-  const blocks = [
-    ['.WW....WW.', '.WK....KW.', 'GGGGGGGGGG', 'GKKKKKKKKG', 'GGLLLLLLGG', '.GLLLLLLG.', 'GG.GGGG.GG'],
-    ['..OO..OO..', '.SSSSSSSS.', 'SSSSSSSSSS', 'SSKSSSSKSS', 'SSSSSSSSOS', 'SSSKKKKSSS', '.SS....SS.'],
-    ['...RRRR...', '.RRWRRRRR.', 'RRRRRRWWRR', 'RWWRRRRRRR', '...CCCC...', '...CKCK...', '..CCCCCC..'],
-    ['...BBBB...', '..BWKBKW..', '..BBOOBB..', '.BBWWWWBB.', 'BBWWWWWWBB', '..BWWWWB..', '..OO..OO..']
-  ];
-  const ink = { W: '#fff', K: '#223', G: '#3fbf5a', L: '#c8f08a', O: '#ff9d2e', S: '#b9c4d6', R: '#e0488b', C: '#f3dfb8', B: '#3b6fd8' };
-
-  function fighter(i, x, y, k) {
-    const size = 7 * k, step = Math.sin(frame / 7 + i) * 3;
-    const ox = -camX * size * 1.6, oy = -camY * size * 1.6;  // side faces turn with the camera
-    for (let layer = 4; layer >= 0; layer--) {
-      ctx.globalAlpha = layer ? .22 : .95;
-      blocks[i].forEach((row, r) => [...row].forEach((ch, c) => {
-        if (ch === '.') return;
-        ctx.fillStyle = ink[ch];
-        ctx.fillRect(x + (c - 5) * size + ox * layer / 2, y + (r - 3.5) * size + oy * layer / 2 + (r === 6 ? (c < 5 ? step : -step) : 0), size + .5, size + .5);
-      }));
-    }
-  }
-
-  function battle() {
-    const k = Math.max(.6, Math.min(1.3, W / 900));
-    const f = blocks.map((_, i) => {  // two on each side, circling and lunging
-      const left = i % 2 === 0, lunge = Math.max(0, Math.sin(frame / 60 + i * 1.7)) ** 6;
-      const x = W * (left ? .12 : .88) + Math.sin(frame / 47 + i * 2) * W * .07 + (left ? 1 : -1) * lunge * W * .16;
-      return { x, y: H * (i < 2 ? .3 : .68) + Math.cos(frame / 38 + i) * H * .1, face: left ? 1 : -1, c: col[i % 3] };
-    });
-    f.forEach((p, i) => fighter(i, p.x - camX * 70, p.y - camY * 70, k * (1.15 + Math.sin(frame / 80 + i * 1.6) * .45)));
-    const turn = frame / 55 | 0, t = frame % 55;
-    const a = f[turn % 4], b = f[(turn + (turn % 2 ? 3 : 1)) % 4];
-    if (t < 20) {  // attack: a beam travels across to the rival
-      const head = t / 20, tail = Math.max(0, head - .35);
-      const at = q => [a.x + (b.x - a.x) * q, a.y + (b.y - a.y) * q];
-      bolt(...at(tail), ...at(head), a.c);
-      dot(...at(head), 9, a.c, .9);
-    } else if (t === 20) {
-      burst(b.x, b.y, 45, 6); rings.push({ x: b.x, y: b.y, life: 1, c: a.c });
-    }
   }
 
   function orbit(el, i) {  // comets circling the logo and the QR ticket
@@ -212,8 +144,8 @@
     const now = performance.now();
     slow = slow * .95 + Math.min(now - (last || now), 100) * .05; last = now;
     const lite = slow > 30;
-    if (!lite) { aurora(); space(); cubes(); rain(); }
-    grid(); battle();
+    if (!lite) { aurora(); space(); }
+    grid();
     const hyper = warp || intro-- > 0;
 
     stars.forEach((p, i) => {
