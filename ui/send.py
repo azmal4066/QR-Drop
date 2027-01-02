@@ -2,6 +2,7 @@ import base64, html, io, json, re, zipfile
 from urllib.parse import quote, urlencode
 import streamlit as st
 from core.qr import EYES, FILLS, SHAPES, THEMES, make_qr, read_qr
+from core.seal import seal
 from core.store import remove_drop, save, secret, store
 
 MAX_MB = 500
@@ -33,12 +34,17 @@ def design():
 
 
 def show_qr(text, d, caption, revoke=None):
-    png = make_qr(text, d)
+    code = seal(text)  # other scanner apps only see scrambled text
+    try:
+        png = make_qr(code, d)
+    except ValueError:  # too much data for one QR
+        st.error("This text is too long for one QR. Please shorten it.")
+        st.stop()
     b64 = base64.b64encode(png).decode()
     st.markdown(f'<div class="ticket"><img alt="QR" src="data:image/png;base64,{b64}">'
                 f'<div class="cut"></div><b>{caption}</b></div>', unsafe_allow_html=True)
-    if read_qr(io.BytesIO(png)) != text:
-        st.warning("Some scanners may not read this design. Test it on your phone, "
+    if read_qr(io.BytesIO(png)) != code:
+        st.warning("Some scanners may not read this design. Test it on the Receive page, "
                    "or try the Classic shape with a dark colour.")
     if revoke:
         a, b = st.columns(2)
@@ -97,7 +103,7 @@ b.onclick = async () => {
               height=60)
 
 
-def share(key, d, caption="Scan to get it"):
+def share(key, d, caption="Scan it on the QR Drop Receive page"):
     _, drop_id, link, parts = st.session_state[key]
     if not drop_id:
         st.info("QR revoked. The file has been deleted from the server.")
