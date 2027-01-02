@@ -41,6 +41,21 @@ float sm(float a,float b,float k){float h=clamp(.5+.5*(b-a)/k,0.,1.);return mix(
 float ell(vec3 p,vec3 r){float a=length(p/r),b=length(p/(r*r));return a*(a-1.)/b;}
 float seg(vec3 p,vec3 a,vec3 b,float r){vec3 d=b-a;return length(p-a-d*clamp(dot(p-a,d)/dot(d,d),0.,1.))-r;}
 float body(vec3 p,int k){
+ if(k==3){ vec3 q=vec3(abs(p.x),p.yz);
+  float d=sm(ell(p-vec3(0.,.08,0.),vec3(.4,.34,.26)),ell(p-vec3(0.,-.34,0.),vec3(.2,.3,.18)),.15);
+  d=sm(d,ell(p-vec3(0.,.48,.05),vec3(.17,.15,.16)),.08);
+  d=min(d,seg(q,vec3(.1,.57,0.),vec3(.34,.86,-.05),.045));
+  d=sm(d,seg(q,vec3(.34,.24,0.),vec3(.78,.42,.1),.09),.08);
+  d=sm(d,seg(q,vec3(.3,-.02,0.),vec3(.72,-.34,.15),.08),.08);
+  d=min(d,min(length(q-vec3(.82,.47,.12))-.14,length(q-vec3(.76,-.4,.17))-.12));
+  return d+(noise(p*11.)-.5)*.035;}
+ if(k==4){float d=9.;vec3 a=vec3(0.,.35,.15);
+  for(int i=1;i<=9;i++){float f=float(i);vec3 b=vec3(sin(time*2.+f*.8)*.4*min(f/3.,1.),.35-f*.13,cos(time*2.+f*.8)*.2);
+   d=sm(d,seg(p,a,b,.17-f*.013),.07);a=b;}
+  vec3 q=vec3(abs(p.x),p.yz);
+  d=sm(d,ell(p-vec3(0.,.42,.22),vec3(.2,.17,.3)),.08);
+  d=min(d,seg(q,vec3(.1,.53,.15),vec3(.38,.88,-.1),.03));
+  return min(d,seg(q,vec3(.15,.38,.4),vec3(.55,.3,.35),.018));}
  if(k==0){ vec3 q=vec3(abs(p.x),p.yz);
   float d=length(p-vec3(0.,.42,0.))-.23;
   d=min(d,sm(ell(p-vec3(0.,-.02,0.),vec3(.3,.27,.22)),ell(p-vec3(0.,-.38,0.),vec3(.14,.24,.14)),.12));
@@ -55,11 +70,10 @@ float body(vec3 p,int k){
  p.y-=sin(time*2.6)*p.x*p.x*.45;
  float d=ell(p,vec3(.95,.07+.12*max(0.,1.-abs(p.x)*1.6),.5*max(.12,1.-abs(p.x)*.85)));
  return min(d*.7,seg(p,vec3(0.,0.,-.4),vec3(0.,.05,-1.),.025));}
-vec3 beings(vec3 col){
- for(int i=0;i< 3;i++){
-  vec2 q=(gl_FragCoord.xy-C[i].xy)/C[i].z;
-  if(dot(q,q)>1.7)continue;
-  float yaw=sin(time*.4+float(i)*2.)*.6,pit=i==2?.9:.15;
+vec3 being(vec3 col,int i,vec3 at){
+  vec2 q=(gl_FragCoord.xy-at.xy)/at.z;
+  if(dot(q,q)>1.7)return col;
+  float yaw=sin(time*.4+float(i)*2.)*.4,pit=i==2?.9:.12;
   mat3 Y=mat3(cos(yaw),0.,sin(yaw),0.,1.,0.,-sin(yaw),0.,cos(yaw));
   mat3 X=mat3(1.,0.,0.,0.,cos(pit),-sin(pit),0.,sin(pit),cos(pit));
   mat3 M=Y*X;
@@ -78,12 +92,20 @@ vec3 beings(vec3 col){
     else if(i==1){c=mix(vec3(.75,.8,.85),vec3(.07,.15,.3),smoothstep(-.12,.08,p.y))*(.15+dif)*(.7+.6*grain)+spec*.4+rim*vec3(.2,.6,1.);
      c+=vec3(.2,1.,.9)*smoothstep(.72,.8,noise(p*16.))*step(0.,p.y);
      c=mix(c,vec3(.01),1.-smoothstep(.03,.05,length(p.xy-vec2(.55,0.))));}
+    else if(i==3){c=vec3(.09,.06,.07)*(.3+1.4*dif)*(.5+grain)+env*.12+spec*.4+rim*vec3(1.,.3,.05);
+     c+=vec3(2.,.6,.05)*(1.-smoothstep(0.,.07,abs(noise(p*7.+vec3(0.,-time*.4,0.))-.5)));
+     c+=vec3(2.,1.5,.3)*(1.-smoothstep(.025,.045,length(vec2(abs(p.x)-.065,p.y-.5))))*step(.1,p.z);}
+    else if(i==4){float sc=noise(p*26.);c=mix(vec3(.02,.2,.28),vec3(.1,.55,.6),sc)*(.2+1.2*dif)+env*.25+spec+rim*vec3(.3,.9,1.);
+     c+=vec3(.6,.9,1.)*(1.-smoothstep(0.,.03,abs(noise(p*4.+vec3(time*2.))-.5)))*.9;
+     c+=vec3(2.,2.,1.)*(1.-smoothstep(.025,.045,length(vec2(abs(p.x)-.1,p.y-.48))))*step(.3,p.z);}
     else{c=vec3(.18,.05,.3)*(.3+dif)+env*.2+spec+rim*vec3(1.,.3,.8);
      c+=vec3(1.,.35,.75)*smoothstep(0.,.06,.06-abs(noise(p*6.+vec3(0.,0.,time*.3))-.5));}
     near=0.;col=c;break;}
    t+=d*.8;if(t>4.)break;}
-  if(near>0.)col+=(i==0?vec3(.1,.7,1.):i==1?vec3(.2,.9,.8):vec3(1.,.25,.7))*exp(-near*14.)*.3;
- }
+  if(near>0.)col+=(i==0?vec3(.1,.7,1.):i==1?vec3(.2,.9,.8):i==2?vec3(1.,.25,.7):i==3?vec3(1.,.35,.05):vec3(.3,.8,1.))*exp(-near*14.)*.3;
+   return col;}
+vec3 beings(vec3 col){
+ for(int i=0;i< 3;i++)col=being(col,i,C[i]);
  // energy beam from the sentinel to one of the others
  float f=fract(time*.35);
  if(f<.4){vec2 a=C[0].xy,b=mod(floor(time*.35),2.)< 1.?C[1].xy:C[2].xy,pa=gl_FragCoord.xy-a,ba=b-a;
@@ -94,22 +116,26 @@ vec3 beings(vec3 col){
  return col;}
 void main(){
  float m=min(res.x,res.y);vec2 uv=(gl_FragCoord.xy-.5*res)/m;
- if(mode>.5){gl_FragColor=vec4(surface(uv),1.);return;}
+ if(mode>.5&&mode< 1.5){gl_FragColor=vec4(surface(uv),1.);return;}
  vec3 col=stars(uv+cam*.08),sun=normalize(vec3(-.6,.5,.6));
  for(int i=0;i< 5;i++){
   vec2 q=(gl_FragCoord.xy-P[i].xy)/P[i].z;float d=length(q);
   col+=air(i)*exp(-abs(d-1.)*9.)*.45*step(1.,d);
   if(d< 1.){vec3 n=vec3(q,sqrt(1.-d*d));float a=time*.08+float(i);
    vec3 s=vec3(n.x*cos(a)+n.z*sin(a),n.y,n.z*cos(a)-n.x*sin(a));
-   float h=fbm(s*2.6+float(i)*7.)*.75+fbm(s*11.)*.25;
+   float fine=fbm(s*11.),h=fbm(s*2.6+float(i)*7.)*.72+fine*.23+fbm(s*47.)*.09-.02;
+   vec3 ls=vec3(sun.x*cos(a)+sun.z*sin(a),sun.y,sun.z*cos(a)-sun.x*sin(a));
    vec3 c=ground(i,h,s)*(.08+1.15*max(dot(n,sun),0.));
+   if(i!=3)c*=1.+clamp((fine-fbm((s+ls*.015)*11.))*3.,-.4,.6);
+   c*=.9+.2*noise(s*130.);
+   if(i==0&&h<.5)c+=vec3(.9,.95,1.)*pow(max(dot(reflect(-sun,n),vec3(0.,0.,1.)),0.),35.)*.7;
    if(i==1&&h<.45)c+=vec3(.9,.25,0.);
    if(i==0||i==4)c=mix(c,vec3(1.),smoothstep(.55,.75,fbm(s*4.+time*.03))*.7*max(dot(n,sun),.1));
    c+=air(i)*pow(1.-n.z,2.5)*.9;col=mix(c,col,smoothstep(1.-3./P[i].z,1.,d));}
   if(i==3){vec2 r=vec2(q.x+q.y*.25,(q.y-q.x*.25)*3.4);float rr=length(r);
    if(rr>1.35&&rr< 2.2&&(q.y-q.x*.25< 0.||d>1.))col=mix(col,vec3(.95,.8,.6)*(.6+.5*noise(vec3(rr*22.))),.75);}
  }
- col=beings(col);
+ if(mode<.5)col=beings(col);else col=being(col*.75,world<.5?3:4,C[0]);
  gl_FragColor=vec4(col,1.);}`;
 
   const names = ['Veyra, the ocean world', 'Cindral, the lava world', 'Glacine, the ice world', 'Mirelle, the ringed giant', 'Thornix, the crystal world'];
@@ -141,12 +167,13 @@ void main(){
   const U = n => gl.getUniformLocation(prog, n);
   const u = { res: U('res'), time: U('time'), mode: U('mode'), world: U('world'), P: U('P'), cam: U('cam'), C: U('C') };
 
-  let quality = 1, slow = 33, prev = 0, explore = false, mode = 0, world = 0, target = -1, raf, last = 0, pinch = 0;
+  let slow = 33, prev = 0, explore = false, mode = 0, world = 0, target = -1, raf, last = 0, pinch = 0;
   const cam = { x: 0, y: 0, z: 1 }, want = { x: 0, y: 0, z: 1 }, look = { x: 0, y: 0 };
 
   function size() {
     // up to 4K; lowered automatically when the device cannot keep up
-    const scale = Math.min(devicePixelRatio || 1, 3840 / innerWidth) * quality * (mode ? .7 : 1);
+    const best = Math.min(Math.max(devicePixelRatio || 1, 1.5), 3840 / innerWidth);
+    const scale = mode === 1 ? Math.min(best, 1) : best;
     cv.width = innerWidth * scale; cv.height = innerHeight * scale;
     cv.style.cssText = `position:fixed;inset:0;width:100vw;height:100vh;z-index:${explore ? 1001 : 0};` +
       (explore ? 'touch-action:none;cursor:grab' : 'pointer-events:none');
@@ -161,13 +188,14 @@ void main(){
 
   function show() {
     open.style.display = explore ? 'none' : '';
+    if (start) start.style.display = explore ? 'none' : '';
     back.style.display = label.style.display = explore ? '' : 'none';
     label.textContent = mode ? names[world] : 'Tap a planet to fly into it';
     size();
   }
   function reset() { mode = 0; target = -1; Object.assign(want, { x: 0, y: 0, z: 1 }); Object.assign(cam, want); }
   open.onclick = () => { explore = true; reset(); show(); };
-  back.onclick = () => { if (!mode) explore = false; reset(); show(); };
+  back.onclick = () => { if (mode === 2) return battle(false); if (!mode) explore = false; reset(); show(); };
   function enter(i) { mode = 1; world = i; target = -1; Object.assign(look, { x: 0, y: 0 }); show(); }
 
   function zoom(f) {
@@ -201,8 +229,7 @@ void main(){
   function draw(now) {
     raf = requestAnimationFrame(draw);
     slow = slow * .9 + Math.min(now - (prev || now), 300) * .1; prev = now;
-    if (slow > 45 && quality > .35) { quality *= .75; slow = 33; size(); }
-    if (!explore && now - last < 30) return;
+    if (!explore && now - last < Math.min(120, Math.max(30, slow * 1.5))) return;
     last = now;
     for (const k of ['x', 'y', 'z']) cam[k] += (want[k] - cam[k]) * .06;
     if (target >= 0 && cam.z > want.z * .85) enter(target);
@@ -216,15 +243,84 @@ void main(){
     gl.uniform2f(u.cam, mode ? look.x : cam.x, mode ? look.y : cam.y);
     gl.uniform3fv(u.P, [0, 1, 2, 3, 4].flatMap(i => place(i, t)));
     const m = Math.min(cv.width, cv.height);
+    if (mode === 2) fight(t); else
     gl.uniform3fv(u.C, [[-.34, .17, .17], [.34, .2, .17], [.3, -.26, .15]].flatMap(([x, y, r], i) =>
       [cv.width * (.5 + x * 1.05) + Math.sin(t * .5 + i * 2) * m * .07, cv.height * (.5 + y) + Math.cos(t * .7 + i) * m * .05, r * m]));
     gl.drawArrays(gl.TRIANGLES, 0, 3);
   }
 
+  const fg = el('canvas', 'position:fixed;inset:0;width:100vw;height:100vh;z-index:1001;display:none;touch-action:none;cursor:crosshair', document.body);
+  const g2 = fg.getContext('2d');
+  const start = el('button', pill + 'right:14px;bottom:70px', document.body, '⚔ Battle');
+  const foes = ['Agnivar, the magma titan', 'Neelakshi, the storm serpent'];
+  let game = null;
+  const newGame = () => ({ boss: 0, hp: 100, me: 100, orbs: [], shots: [], next: 0, down: 0, over: '', x: innerWidth / 2, y: innerHeight * .42, r: 0, then: 0 });
+  function battle(on) {
+    explore = on; mode = on ? 2 : 0; world = 0; game = on ? newGame() : null;
+    reset(); if (on) mode = 2;
+    fg.style.display = on ? '' : 'none';
+    show(); start.style.display = on ? 'none' : '';
+    if (on) label.textContent = 'Tap the boss to attack. Hold for a power blast. Tap fireballs to block.';
+  }
+  start.onclick = () => battle(true);
+  fg.onpointerdown = () => { if (game) game.down = performance.now(); };
+  fg.onpointerup = e => {
+    if (!game) return;
+    if (game.over) { game = newGame(); world = 0; return; }
+    const power = performance.now() - game.down > 600, x = e.clientX, y = e.clientY;
+    game.shots.push({ x, y, life: 1, power });
+    const n = game.orbs.length;
+    game.orbs = game.orbs.filter(o => Math.hypot(o.px - x, o.py - y) > o.pr + (power ? 110 : 30));
+    if (n === game.orbs.length && Math.hypot(game.x - x, game.y - y) < game.r) game.hp -= power ? 11 : 3;
+    if (game.hp > 0) return;
+    if (game.boss === 0) { game.boss = world = 1; game.hp = 100; game.orbs = []; }
+    else game.over = 'You win. Tap to play again.';
+  };
+  function glow(x, y, r, c) {
+    const grad = g2.createRadialGradient(x, y, 0, x, y, r);
+    grad.addColorStop(0, '#fff'); grad.addColorStop(.35, c); grad.addColorStop(1, 'transparent');
+    g2.fillStyle = grad; g2.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  function fight(t) {
+    const G = game, W = innerWidth, H = innerHeight, d = Math.min(devicePixelRatio || 1, 2);
+    const dt = Math.min(t - (G.then || t), .1); G.then = t;
+    fg.width = W * d; fg.height = H * d; g2.setTransform(d, 0, 0, d, 0, 0);
+    G.r = Math.min(W, H) * .22;
+    G.x = W / 2 + Math.sin(t * (G.boss ? 1.3 : .8)) * W * .27; G.y = H * .45 + Math.sin(t * 1.9) * H * .07;
+    const k = cv.width / W;
+    gl.uniform3fv(u.C, [G.x * k, cv.height - G.y * k, G.r * k, 0, 0, 1, 0, 0, 1]);
+    if (!G.over && t > G.next) {
+      G.next = t + (G.boss ? 1.1 : 1.6);
+      G.orbs.push({ x: G.x, y: G.y, tx: W * (.15 + Math.random() * .7), q: 0, px: G.x, py: G.y, pr: 14 });
+    }
+    G.orbs.forEach(o => {
+      o.q += dt / 2.6; o.px = o.x + (o.tx - o.x) * o.q; o.py = o.y + (H * .9 - o.y) * o.q * o.q; o.pr = 14 + o.q * 34;
+      glow(o.px, o.py, o.pr * 1.6, G.boss ? '#3cf' : '#f60');
+      if (o.q >= 1) G.me -= 10;
+    });
+    G.orbs = G.orbs.filter(o => o.q < 1);
+    G.shots = G.shots.filter(b => (b.life -= dt * 3) > 0);
+    G.shots.forEach(b => {
+      g2.globalAlpha = b.life; g2.strokeStyle = b.power ? '#ffd54a' : '#7ff';
+      [b.power ? 26 : 10, b.power ? 8 : 3].forEach(w => { g2.lineWidth = w; g2.beginPath(); g2.moveTo(W / 2, H); g2.lineTo(b.x, b.y); g2.stroke(); });
+      glow(b.x, b.y, b.power ? 130 : 50, b.power ? '#fa0' : '#3ef'); g2.globalAlpha = 1;
+    });
+    if (G.down && performance.now() - G.down > 600) glow(W / 2, H - 40, 70, '#fa0');
+    if (G.me <= 0) { G.over = 'You lost. Tap to try again.'; G.orbs = []; }
+    const bar = (y, v, c, text) => {
+      const w = Math.min(420, W - 40), x = (W - w) / 2;
+      g2.fillStyle = '#0009'; g2.fillRect(x, y, w, 16);
+      g2.fillStyle = c; g2.fillRect(x, y, w * Math.max(0, v) / 100, 16);
+      g2.fillStyle = '#fff'; g2.font = '800 14px sans-serif'; g2.textAlign = 'center'; g2.fillText(text, W / 2, y + 32);
+    };
+    bar(70, G.hp, '#ff4f6d', foes[G.boss]); bar(H - 140, G.me, '#5cffb0', 'You');
+    if (G.over) { g2.font = '800 26px sans-serif'; g2.fillText(G.over, W / 2, H / 2); }
+  }
+
   addEventListener('resize', size); addEventListener('keydown', key);
   window.qrverse = { stop() {
     cancelAnimationFrame(raf); removeEventListener('resize', size); removeEventListener('keydown', key);
-    [cv, style, open, back, label].forEach(n => n.remove()); delete window.qrverse;
+    [cv, style, open, back, label, fg, start].forEach(n => n.remove()); delete window.qrverse;
   } };
-  size(); raf = requestAnimationFrame(draw);
+  show(); raf = requestAnimationFrame(draw);
 })();
