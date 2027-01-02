@@ -1,3 +1,4 @@
+
 (() => {
   const ON = __ON__;
   if (!ON || matchMedia('(prefers-reduced-motion: reduce)').matches) { window.qrfx?.stop(); return; }
@@ -9,7 +10,7 @@
   cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:999;mix-blend-mode:screen';
   document.body.appendChild(cv);
   const ctx = cv.getContext('2d');
-  let W, H, raf, frame = 0, warp = 0, col = ['#2EE6FF', '#FF4FD8', '#C6FF3D'];
+  let W, H, raf, frame = 0, warp = 0, intro = 90, flash = 0, drag = 0, trail = [], rockets = [], col = ['#2EE6FF', '#FF4FD8', '#C6FF3D'];
   const mouse = { x: -999, y: -999 };
   let stars = [], sparks = [], rings = [], meteors = [];
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -27,11 +28,41 @@
   function burst(x, y, n, power) {
     for (let i = 0; i < n && sparks.length < 600; i++) {
       const a = rnd(0, 6.283), s = rnd(1, power);
-      sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, fade: rnd(.012, .028), c: pick() });
+      sparks.push({ x, y, vx: Math.cos(a) * s, vy: Math.sin(a) * s, life: 1, fade: rnd(.01, .024), c: pick(), sq: i % 3 === 0 });
     }
   }
-  const fireworks = () => [0, 220, 440, 700].forEach(t =>
-    setTimeout(() => window.qrfx && burst(rnd(W * .15, W * .85), rnd(H * .12, H * .55), 80, 7), t));
+  const fireworks = () => {
+    for (let i = 0; i < 6; i++) rockets.push({ x: rnd(W * .12, W * .88), y: H + i * 90, top: rnd(H * .1, H * .5), c: pick() });
+  };
+
+  function aurora() {
+    col.forEach((c, i) => {
+      ctx.beginPath();
+      for (let x = -20; x <= W + 40; x += 40)
+        ctx.lineTo(x, H * (.1 + i * .07) + Math.sin(x / 190 + frame / (55 + i * 15) + i * 2) * 45);
+      ctx.strokeStyle = c;
+      [[90, .025], [46, .035], [14, .05]].forEach(([w, al]) => { ctx.lineWidth = w; ctx.globalAlpha = al; ctx.stroke(); });
+    });
+  }
+
+  function grid() {  // neon floor running towards the viewer
+    const top = H * .8, depth = H - top;
+    for (let i = 0; i < 9; i++) {
+      const t = ((i + (frame % 60) / 60) / 9) ** 2;
+      line(0, top + t * depth, W, top + t * depth, col[1], t * .35, 1);
+    }
+    for (let i = -10; i <= 10; i++) line(W / 2 + i * W / 40, top, W / 2 + i * W / 7, H, col[0], .14, 1);
+  }
+
+  function orbit(el, i) {  // comets circling the logo and the QR ticket
+    const b = el.getBoundingClientRect();
+    if (b.bottom < 0 || b.top > H) return;
+    const rx = b.width / 2 + 18, ry = b.height / 2 + 18, cx = b.left + b.width / 2, cy = b.top + b.height / 2;
+    for (let k = 0; k < 3; k++) for (let n = 0; n < 14; n++) {
+      const a = frame / 35 + k * 2.094 - n * .045 + i;
+      dot(cx + Math.cos(a) * rx, cy + Math.sin(a) * ry, 3.5 - n * .22, col[k], 1 - n / 14);
+    }
+  }
 
   function line(x1, y1, x2, y2, c, alpha, width) {
     ctx.globalAlpha = alpha; ctx.strokeStyle = c; ctx.lineWidth = width;
@@ -51,11 +82,17 @@
     }
     ctx.clearRect(0, 0, W, H);
     ctx.globalCompositeOperation = 'lighter';
+    aurora(); grid();
+    const hyper = warp || intro-- > 0;
 
     stars.forEach((p, i) => {
       const dx = p.x - mouse.x, dy = p.y - mouse.y, d = Math.hypot(dx, dy);
       if (d < 120 && d > 0) { p.x += dx / d * 2.5; p.y += dy / d * 2.5; }
-      if (warp) {  // hyperspace while a file is processing
+      if (drag) {  // vortex pulls everything to a dragged file
+        p.x += -dx * .03 - dy * .04; p.y += -dy * .03 + dx * .04;
+        if (d < 25) { p.x = rnd(0, W); p.y = rnd(0, H); }
+        line(p.x, p.y, p.x - dy * .12, p.y + dx * .12, col[p.c], .5, p.r);
+      } else if (hyper) {  // hyperspace while a file is processing
         const wx = p.x - W / 2, wy = p.y - H / 2;
         line(p.x, p.y, p.x + wx * .18, p.y + wy * .18, col[p.c], .7, p.r);
         p.x += wx * .06; p.y += wy * .06;
@@ -78,10 +115,19 @@
       m.x += m.v; m.y += m.v * .62;
     });
 
+    rockets = rockets.filter(r => {
+      r.y -= 13;
+      line(r.x, r.y, r.x, r.y + 45, r.c, .9, 3);
+      if (r.y > r.top) return true;
+      burst(r.x, r.y, 90, 8); rings.push({ x: r.x, y: r.y, life: 1, c: r.c }); flash = .22;
+      return false;
+    });
+
     sparks = sparks.filter(s => s.life > 0);
     sparks.forEach(s => {
       line(s.x, s.y, s.x - s.vx * 2.5, s.y - s.vy * 2.5, s.c, s.life, 2);
-      dot(s.x, s.y, 2.2 * s.life, s.c, s.life);
+      if (s.sq) { ctx.globalAlpha = s.life; ctx.fillStyle = s.c; ctx.fillRect(s.x - 4, s.y - 4, 8, 8); }
+      else dot(s.x, s.y, 2.2 * s.life, s.c, s.life);
       s.x += s.vx; s.y += s.vy; s.vx *= .97; s.vy = s.vy * .97 + .06; s.life -= s.fade;
     });
 
@@ -91,12 +137,21 @@
       ctx.beginPath(); ctx.arc(r.x, r.y, (1 - r.life) * 130, 0, 6.283); ctx.stroke();
       r.life -= .035;
     });
+    document.querySelectorAll('.scan, .ticket').forEach(orbit);
+    if (mouse.x > 0) trail.push({ ...mouse });
+    if (trail.length > 18 || (mouse.x <= 0 && trail.length)) trail.shift();
+    trail.slice(1).forEach((q, i) => line(trail[i].x, trail[i].y, q.x, q.y, col[(i + frame >> 3) % 3], i / 18, i * .55));
+    if (flash > 0) { ctx.globalAlpha = flash; ctx.fillStyle = col[1]; ctx.fillRect(0, 0, W, H); flash -= .02; }
     if (mouse.x > 0) {
       const g = ctx.createRadialGradient(mouse.x, mouse.y, 0, mouse.x, mouse.y, 90);
       g.addColorStop(0, col[0]); g.addColorStop(1, 'transparent');
       ctx.globalAlpha = .18; ctx.fillStyle = g; ctx.fillRect(mouse.x - 90, mouse.y - 90, 180, 180);
     }
     ctx.globalAlpha = 1; ctx.globalCompositeOperation = 'source-over';
+    document.querySelectorAll('.ticket img').forEach(img => {  // keep the QR clear for scanning
+      const b = img.getBoundingClientRect();
+      ctx.clearRect(b.left, b.top, b.width, b.height);
+    });
   }
 
   let tilted = null;
@@ -117,6 +172,9 @@
     burst(e.clientX, e.clientY, 34, 6);
     rings.push({ x: e.clientX, y: e.clientY, life: 1, c: pick() });
   };
+  const over = e => { drag = 1; mouse.x = e.clientX; mouse.y = e.clientY; };
+  const drop = () => { drag = 0; burst(mouse.x, mouse.y, 90, 9); };
+  const out = e => { if (!e.relatedTarget) { drag = 0; leave(); } };
   const leave = () => { mouse.x = mouse.y = -999; untilt(); };
   const up = e => { if (e.pointerType === 'touch') leave(); };
 
@@ -129,7 +187,7 @@
   });
 
   const events = [[window, 'resize', resize], [document, 'pointermove', move], [document, 'pointerdown', down],
-    [document, 'pointerup', up], [document, 'pointercancel', leave], [document.documentElement, 'pointerleave', leave]];
+    [document, 'pointerup', up], [window, 'dragover', over], [window, 'drop', drop], [window, 'dragleave', out], [document, 'pointercancel', leave], [document.documentElement, 'pointerleave', leave]];
   events.forEach(([t, n, f]) => t.addEventListener(n, f, { passive: true }));
   window.qrfx = { stop() {
     cancelAnimationFrame(raf); watch.disconnect(); untilt(); cv.remove();
