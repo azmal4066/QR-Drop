@@ -96,6 +96,8 @@ footer{visibility:hidden}
 .chips span{animation:bob 3s ease-in-out infinite}
 .chips span:nth-child(2){animation-delay:-1s}.chips span:nth-child(3){animation-delay:-2s}
 [data-testid="stBaseButton-pillsActive"]{animation:beat 1.8s ease-in-out infinite}
+/* blur over moving canvases is very heavy on laptop GPUs */
+*{backdrop-filter:none!important}
 /* no copying */
 body,body *{-webkit-user-select:none!important;user-select:none!important;-webkit-touch-callout:none}
 body input,body textarea{-webkit-user-select:text!important;user-select:text!important}
