@@ -141,5 +141,6 @@ def apply_theme():
     if not motion:
         css += "*,*:before,*:after{animation:none!important;transition:none!important}"
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
-    js = Path(__file__).with_name("vfx.js").read_text(encoding="utf-8")
-    st.html(f"<script>{js.replace('__ON__', 'true' if motion else 'false')}</script>", unsafe_allow_javascript=True)
+    for name in ("vfx.js", "planets.js"):
+        js = Path(__file__).with_name(name).read_text(encoding="utf-8")
+        st.html(f"<script>{js.replace('__ON__', 'true' if motion else 'false')}</script>", unsafe_allow_javascript=True)
