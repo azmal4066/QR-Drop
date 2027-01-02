@@ -133,11 +133,6 @@ def apply_theme():
     css = f":root{{--lime:{lime};--cyan:{cyan};--pink:{pink};--bg:{bg}}}"
     if look == "Auto":  # colours drift through three looks by themselves
         css = ":root{animation:auto 24s linear infinite}"
-    if motion:
-        st.markdown("".join(
-            f'<div class="fx" style="left:{x}%;animation-delay:-{d}s">{icon}</div>'
-            for icon, x, d in (("📸", 4, 1), ("🎵", 18, 8), ("🎬", 33, 4), ("📄", 62, 11), ("✨", 78, 6), ("🚀", 92, 2))),
-            unsafe_allow_html=True)
     if not motion:
         css += "*,*:before,*:after{animation:none!important;transition:none!important}"
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
