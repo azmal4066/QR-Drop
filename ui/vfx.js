@@ -1,4 +1,3 @@
-
 (() => {
   const ON = __ON__;
   if (!ON || matchMedia('(prefers-reduced-motion: reduce)').matches) { window.qrfx?.stop(); return; }
@@ -10,7 +9,7 @@
   cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:999;mix-blend-mode:screen';
   document.body.appendChild(cv);
   const ctx = cv.getContext('2d');
-  let W, H, raf, frame = 0, warp = 0, intro = 90, flash = 0, drag = 0, trail = [], rockets = [], col = ['#2EE6FF', '#FF4FD8', '#C6FF3D'];
+  let W, H, raf, frame = 0, warp = 0, intro = 90, flash = 0, drag = 0, trail = [], rockets = [], held = 0, hot = null, last = 0, slow = 16, col = ['#2EE6FF', '#FF4FD8', '#C6FF3D'];
   const mouse = { x: -999, y: -999 };
   let stars = [], sparks = [], rings = [], meteors = [];
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -54,6 +53,50 @@
     for (let i = -10; i <= 10; i++) line(W / 2 + i * W / 40, top, W / 2 + i * W / 7, H, col[0], .14, 1);
   }
 
+  function cubes() {  // wireframe 3D cubes tumbling in the side space
+    [[.07, .3, 26], [.93, .22, 34], [.09, .72, 40], [.91, .68, 24]].forEach(([fx, fy, size], n) => {
+      const a = frame / 70 + n, b = frame / 95 + n * 2;
+      const pts = [...Array(8)].map((_, i) => {
+        const x = i & 1 ? 1 : -1, y = i & 2 ? 1 : -1, z = i & 4 ? 1 : -1;
+        const x1 = x * Math.cos(a) - z * Math.sin(a), z1 = x * Math.sin(a) + z * Math.cos(a);
+        const y1 = y * Math.cos(b) - z1 * Math.sin(b), z2 = y * Math.sin(b) + z1 * Math.cos(b);
+        const k = size * 3.5 / (3.5 + z2);
+        return [W * fx + x1 * k, H * fy + y1 * k + Math.sin(a) * 18];
+      });
+      pts.forEach((q, i) => [1, 2, 4].forEach(bit => {
+        if (!(i & bit)) line(...q, ...pts[i | bit], col[n % 3], .45, 1.5);
+      }));
+    });
+  }
+
+  function bolt(x1, y1, x2, y2, c) {
+    let x = x1, y = y1;
+    for (let i = 1; i <= 9; i++) {
+      const j = i < 9 ? 14 : 0, nx = x1 + (x2 - x1) * i / 9 + rnd(-j, j), ny = y1 + (y2 - y1) * i / 9 + rnd(-j, j);
+      line(x, y, nx, ny, c, .25, 7); line(x, y, nx, ny, '#fff', .8, 1.5);
+      x = nx; y = ny;
+    }
+  }
+
+  function portal(el) {  // spinning rings over the upload box
+    const b = el.getBoundingClientRect();
+    if (b.bottom < 0 || b.top > H) return;
+    for (let i = 0; i < 3; i++) {
+      ctx.strokeStyle = col[i]; ctx.lineWidth = 2; ctx.globalAlpha = drag ? .9 : .35;
+      const r = Math.max(8, b.height / 2 - i * 9), a = frame / (drag ? 6 : 30) * (i % 2 ? -1 : 1);
+      ctx.beginPath(); ctx.arc(b.left + 48, b.top + b.height / 2, r, a, a + 4); ctx.stroke();
+      ctx.beginPath(); ctx.arc(b.right - 48, b.top + b.height / 2, r, -a, 4 - a); ctx.stroke();
+    }
+  }
+
+  function supernova(x, y) {
+    burst(x, y, 220, 14);
+    [0, 1, 2].forEach(i => rings.push({ x, y, life: 1 + i * .3, c: col[i] }));
+    flash = .35;
+    document.querySelector('.block-container')?.animate(
+      [0, -9, 8, -6, 5, -2, 0].map(v => ({ transform: `translate(${v}px,${-v / 2}px)` })), 420);
+  }
+
   function orbit(el, i) {  // comets circling the logo and the QR ticket
     const b = el.getBoundingClientRect();
     if (b.bottom < 0 || b.top > H) return;
@@ -82,7 +125,11 @@
     }
     ctx.clearRect(0, 0, W, H);
     ctx.globalCompositeOperation = 'lighter';
-    aurora(); grid();
+    const now = performance.now();
+    slow = slow * .95 + Math.min(now - (last || now), 100) * .05; last = now;
+    const lite = slow > 30;
+    if (!lite) { aurora(); cubes(); }
+    grid();
     const hyper = warp || intro-- > 0;
 
     stars.forEach((p, i) => {
@@ -138,6 +185,19 @@
       r.life -= .035;
     });
     document.querySelectorAll('.scan, .ticket').forEach(orbit);
+    document.querySelectorAll('[data-testid="stFileUploaderDropzone"]').forEach(portal);
+    if (hot?.isConnected && !lite) {
+      const b = hot.getBoundingClientRect();
+      [[b.left, b.top], [b.right, b.bottom]].forEach(([x, y], i) => bolt(mouse.x, mouse.y, x, y, col[i]));
+    }
+    if (held) {  // press and hold to charge, release for a supernova
+      const power = Math.min((now - held) / 1200, 1);
+      if (power > .25) for (let i = 0; i < 3; i++) {
+        const a = rnd(0, 6.283), r = 40 + power * 70;
+        bolt(mouse.x, mouse.y, mouse.x + Math.cos(a) * r, mouse.y + Math.sin(a) * r, col[i]);
+        dot(mouse.x, mouse.y, power * 14, col[i], .4);
+      }
+    }
     if (mouse.x > 0) trail.push({ ...mouse });
     if (trail.length > 18 || (mouse.x <= 0 && trail.length)) trail.shift();
     trail.slice(1).forEach((q, i) => line(trail[i].x, trail[i].y, q.x, q.y, col[(i + frame >> 3) % 3], i / 18, i * .55));
@@ -159,6 +219,7 @@
   const move = e => {
     mouse.x = e.clientX; mouse.y = e.clientY;
     if (sparks.length < 300) sparks.push({ x: e.clientX, y: e.clientY, vx: rnd(-1, 1), vy: rnd(-1, 1), life: .7, fade: .03, c: pick() });
+    hot = e.pointerType === 'mouse' ? e.target.closest?.('button, a, [data-testid="stFileUploaderDropzone"]') : null;
     const t = e.target.closest?.('.ticket, .scan, .st-key-go_send button, .st-key-go_get button');
     if (t !== tilted) untilt();
     if (!t) return;
@@ -169,14 +230,19 @@
   };
   const down = e => {
     mouse.x = e.clientX; mouse.y = e.clientY;
+    held = performance.now();
     burst(e.clientX, e.clientY, 34, 6);
     rings.push({ x: e.clientX, y: e.clientY, life: 1, c: pick() });
   };
   const over = e => { drag = 1; mouse.x = e.clientX; mouse.y = e.clientY; };
   const drop = () => { drag = 0; burst(mouse.x, mouse.y, 90, 9); };
   const out = e => { if (!e.relatedTarget) { drag = 0; leave(); } };
-  const leave = () => { mouse.x = mouse.y = -999; untilt(); };
-  const up = e => { if (e.pointerType === 'touch') leave(); };
+  const leave = () => { mouse.x = mouse.y = -999; held = 0; hot = null; untilt(); };
+  const up = e => {
+    if (held && performance.now() - held > 600) supernova(e.clientX, e.clientY);
+    held = 0;
+    if (e.pointerType === 'touch') leave();
+  };
 
   // fireworks once for each new QR ticket or received file
   const seen = new Set();
