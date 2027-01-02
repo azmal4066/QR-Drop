@@ -20,7 +20,7 @@
   cv.style.cssText = 'position:fixed;inset:0;width:100vw;height:100vh;pointer-events:none;z-index:999;mix-blend-mode:screen';
   document.body.appendChild(cv);
   const ctx = cv.getContext('2d');
-  let W, H, raf, frame = 0, warp = 0, intro = 90, flash = 0, drag = 0, trail = [], rockets = [], held = 0, hot = null, last = 0, slow = 16, col = ['#2EE6FF', '#FF4FD8', '#C6FF3D'];
+  let W, H, raf, frame = 0, warp = 0, intro = 90, flash = 0, drag = 0, trail = [], rockets = [], camX = 0, camY = 0, tilt = null, held = 0, hot = null, last = 0, slow = 16, col = ['#2EE6FF', '#FF4FD8', '#C6FF3D'];
   const mouse = { x: -999, y: -999 };
   let stars = [], sparks = [], rings = [], meteors = [];
   const rnd = (a, b) => a + Math.random() * (b - a);
@@ -55,13 +55,34 @@
     });
   }
 
+  const deep = Array.from({ length: 160 }, () => ({ x: rnd(-1, 1), y: rnd(-1, 1), z: rnd(.05, 1) }));
+  function space() {  // 3D view: the camera follows the mouse, or the phone when it tilts
+    const aim = tilt || (mouse.x > 0 ? { x: mouse.x / W - .5, y: mouse.y / H - .5 } : { x: Math.sin(frame / 180) * .2, y: 0 });
+    camX += (aim.x - camX) * .05; camY += (aim.y - camY) * .05;
+    const cx = W / 2 - camX * W * .35, cy = H / 2 - camY * H * .35;
+    deep.forEach((p, i) => {  // stars flying past the viewer
+      const old = p.z;
+      p.z -= .006;
+      if (p.z < .05) { p.z = 1; return; }
+      const at = z => [cx + p.x * W * .28 / z, cy + p.y * H * .28 / z];
+      line(...at(old), ...at(p.z), col[i % 3], 1 - p.z, (1 - p.z) * 3);
+    });
+    for (let n = 0; n < 8; n++) {  // neon tunnel
+      const z = 1 - ((frame / 260 + n / 8) % 1), r = Math.min(W, H) * .22 / (z + .08);
+      const mx = cx - camX * (1 - z) * 160, my = cy - camY * (1 - z) * 160;
+      ctx.beginPath();
+      for (let k = 0; k <= 6; k++) ctx.lineTo(mx + Math.cos(k * 1.047 + frame / 400) * r, my + Math.sin(k * 1.047 + frame / 400) * r);
+      ctx.strokeStyle = col[n % 3]; ctx.lineWidth = (1 - z) * 3; ctx.globalAlpha = (1 - z) * z * 1.2; ctx.stroke();
+    }
+  }
+
   function grid() {  // neon floor running towards the viewer
     const top = H * .8, depth = H - top;
     for (let i = 0; i < 9; i++) {
       const t = ((i + (frame % 60) / 60) / 9) ** 2;
       line(0, top + t * depth, W, top + t * depth, col[1], t * .35, 1);
     }
-    for (let i = -10; i <= 10; i++) line(W / 2 + i * W / 40, top, W / 2 + i * W / 7, H, col[0], .14, 1);
+    for (let i = -10; i <= 10; i++) line(W / 2 - camX * W * .35 + i * W / 40, top, W / 2 + i * W / 7, H, col[0], .14, 1);
   }
 
   function cubes() {  // wireframe 3D cubes tumbling in the side space
@@ -129,12 +150,15 @@
 
   function fighter(i, x, y, k) {
     const size = 7 * k, step = Math.sin(frame / 7 + i) * 3;
-    ctx.globalAlpha = .9;
-    blocks[i].forEach((row, r) => [...row].forEach((ch, c) => {
-      if (ch === '.') return;
-      ctx.fillStyle = ink[ch];
-      ctx.fillRect(x + (c - 5) * size, y + (r - 3.5) * size + (r === 6 ? (c < 5 ? step : -step) : 0), size + .5, size + .5);
-    }));
+    const ox = -camX * size * 1.6, oy = -camY * size * 1.6;  // side faces turn with the camera
+    for (let layer = 4; layer >= 0; layer--) {
+      ctx.globalAlpha = layer ? .22 : .95;
+      blocks[i].forEach((row, r) => [...row].forEach((ch, c) => {
+        if (ch === '.') return;
+        ctx.fillStyle = ink[ch];
+        ctx.fillRect(x + (c - 5) * size + ox * layer / 2, y + (r - 3.5) * size + oy * layer / 2 + (r === 6 ? (c < 5 ? step : -step) : 0), size + .5, size + .5);
+      }));
+    }
   }
 
   function battle() {
@@ -144,7 +168,7 @@
       const x = W * (left ? .12 : .88) + Math.sin(frame / 47 + i * 2) * W * .07 + (left ? 1 : -1) * lunge * W * .16;
       return { x, y: H * (i < 2 ? .3 : .68) + Math.cos(frame / 38 + i) * H * .1, face: left ? 1 : -1, c: col[i % 3] };
     });
-    f.forEach((p, i) => fighter(i, p.x, p.y, k));
+    f.forEach((p, i) => fighter(i, p.x - camX * 70, p.y - camY * 70, k * (1.15 + Math.sin(frame / 80 + i * 1.6) * .45)));
     const turn = frame / 55 | 0, t = frame % 55;
     const a = f[turn % 4], b = f[(turn + (turn % 2 ? 3 : 1)) % 4];
     if (t < 20) {  // attack: a beam travels across to the rival
@@ -188,7 +212,7 @@
     const now = performance.now();
     slow = slow * .95 + Math.min(now - (last || now), 100) * .05; last = now;
     const lite = slow > 30;
-    if (!lite) { aurora(); cubes(); rain(); }
+    if (!lite) { aurora(); space(); cubes(); rain(); }
     grid(); battle();
     const hyper = warp || intro-- > 0;
 
@@ -298,6 +322,9 @@
   const over = e => { drag = 1; mouse.x = e.clientX; mouse.y = e.clientY; };
   const drop = () => { drag = 0; burst(mouse.x, mouse.y, 90, 9); };
   const out = e => { if (!e.relatedTarget) { drag = 0; leave(); } };
+  const sway = e => {
+    if (e.gamma !== null) tilt = { x: Math.max(-.5, Math.min(.5, e.gamma / 60)), y: Math.max(-.5, Math.min(.5, (e.beta - 45) / 60)) };
+  };
   const leave = () => { mouse.x = mouse.y = -999; held = 0; hot = null; untilt(); };
   const up = e => {
     if (held && performance.now() - held > 600) supernova(e.clientX, e.clientY);
@@ -314,7 +341,7 @@
   });
 
   const events = [[window, 'resize', resize], [document, 'pointermove', move], [document, 'pointerdown', down],
-    [document, 'pointerup', up], [window, 'dragover', over], [window, 'drop', drop], [window, 'dragleave', out], [document, 'pointercancel', leave], [document.documentElement, 'pointerleave', leave]];
+    [document, 'pointerup', up], [window, 'deviceorientation', sway], [window, 'dragover', over], [window, 'drop', drop], [window, 'dragleave', out], [document, 'pointercancel', leave], [document.documentElement, 'pointerleave', leave]];
   events.forEach(([t, n, f]) => t.addEventListener(n, f, { passive: true }));
   window.qrfx = { stop() {
     cancelAnimationFrame(raf); watch.disconnect(); untilt(); cv.remove();
